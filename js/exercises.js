@@ -1,5 +1,5 @@
 // מנוע התרגילים: יצירת תרגילים מתוך יחידות ונגן שמריץ רצף תרגילים עם משוב מיידי
-import { LANGS } from './content.js';
+import { LANGS, wordByKey } from './content.js';
 import { icon, esc, tgt, yx, sfx, shuffle, sample, pick, toast } from './ui.js';
 import { speak, canSpeak, canListen, listen, listenReason } from './speech.js';
 import { judgeTyped, variants, similarity, normalize, tokens, missingWords } from './text.js';
@@ -90,9 +90,14 @@ const keyOf = ex => ex.w?.key;
 const RU_KBD = ['йцукенгшщзхъ', 'фывапролджэ', 'ячсмитьбюё'];
 
 export class Player {
-  constructor(el, { lang, seq, onExit, onFinish, retry = true, label }) {
-    Object.assign(this, { el, lang, seq: [...seq], onExit, onFinish, retry, label });
+  constructor(el, { lang, seq, onExit, onFinish, retry = true, label, saveKey = null, resume = null }) {
+    Object.assign(this, { el, lang, seq: [...seq], onExit, onFinish, retry, label, saveKey });
     this.i = 0; this.results = []; this.mistakes = []; this.retried = new Set();
+    if (resume) { // המשך שיעור שנעצר באמצע
+      this.seq = resume.seq.map(deser); this.i = resume.i; this.results = resume.results;
+      this.seq.forEach((x, n) => { if (resume.retried.includes(n)) this.retried.add(x); });
+      this.mistakes = resume.mistakes.map(k => ({ w: wordByKey(k) })).filter(m => m.w);
+    }
     this.graded = seq.filter(x => x.type !== 'intro').length;
     this.started = Date.now();
     this.render();
@@ -101,6 +106,7 @@ export class Player {
   render() {
     const ex = this.seq[this.i];
     if (!ex) return this.finish();
+    this.persist();
     this.locked = false;
     const done = Math.min(this.i, this.seq.length);
     this.el.innerHTML = `<div class="player">
@@ -288,8 +294,8 @@ export class Player {
     const ss = this.body.querySelector('[data-ss]'); if (ss) { ss.onclick = () => speak(s.t, this.lang, { btn: ss }); setTimeout(() => speak(s.t, this.lang), 300); }
     this.body.querySelectorAll('.opt').forEach(b => b.onclick = () => {
       if (this.locked) return;
-      const o = ex.opts[+b.dataset.i], ok = o === s;
-      this.body.querySelectorAll('.opt').forEach(x => { x.disabled = true; if (ex.opts[+x.dataset.i] === s) x.classList.add('right'); });
+      const o = ex.opts[+b.dataset.i], ok = o.t === s.t;
+      this.body.querySelectorAll('.opt').forEach(x => { x.disabled = true; if (ex.opts[+x.dataset.i].t === s.t) x.classList.add('right'); });
       if (!ok) b.classList.add('wrong');
       this.answer(ex, ok, { right: esc(s.h), explain: ok ? (s.l ? `מילולית: ${esc(s.l)}` : '') : `התרגום שבחרת שייך למשפט ${tgt(o.t, this.lang)}.` });
     });
@@ -328,9 +334,52 @@ export class Player {
     }
   }
 
+  persist() {
+    if (!this.saveKey) return;
+    try {
+      localStorage.setItem(SESSION_KEY, JSON.stringify({
+        key: this.saveKey, ts: Date.now(), i: this.i, results: this.results,
+        seq: this.seq.map(ser), retried: this.seq.map((x, n) => (this.retried.has(x) ? n : -1)).filter(n => n >= 0),
+        mistakes: this.mistakes.filter(m => m.w).map(m => m.w.key)
+      }));
+    } catch { }
+  }
   finish() {
+    if (this.saveKey) clearSession();
     const total = this.results.length, correct = this.results.filter(Boolean).length;
     const score = total ? Math.round((correct / total) * 100) : 100;
     this.onFinish && this.onFinish({ score, correct, total, mistakes: this.mistakes, secs: Math.round((Date.now() - this.started) / 1000) });
   }
 }
+
+// ---------- שמירת שיעור באמצע ----------
+const SESSION_KEY = 'lingoheb-session';
+const isWord = x => x && typeof x === 'object' && typeof x.key === 'string' && x.key.includes('|');
+function ser(ex) {
+  const o = { ...ex };
+  if (o.w) o.w = { k: o.w.key };
+  if (o.ws) o.ws = o.ws.map(w => ({ k: w.key }));
+  if (isWord(o.x)) o.x = { k: o.x.key };
+  if (o.opts) o.opts = o.opts.map(x => (isWord(x) ? { k: x.key } : x));
+  return o;
+}
+function deser(o) {
+  const r = x => (x && typeof x === 'object' && x.k ? wordByKey(x.k) : x);
+  const ex = { ...o };
+  if (ex.w) ex.w = r(ex.w);
+  if (ex.ws) ex.ws = ex.ws.map(r);
+  if (ex.x) ex.x = r(ex.x);
+  if (ex.opts) ex.opts = ex.opts.map(r);
+  if (ex.type === 'sent' && ex.opts) ex.s = ex.opts.find(x => x.t === ex.s.t) || ex.s;
+  return ex;
+}
+// שיעור שמור לאותו מפתח (עד 3 ימים)
+export function savedSession(key) {
+  try {
+    const s = JSON.parse(localStorage.getItem(SESSION_KEY) || 'null');
+    if (!s || s.key !== key || Date.now() - s.ts > 3 * 864e5 || s.i <= 0) return null;
+    if (s.seq.some(x => x.w && !wordByKey(x.w.k))) return null;
+    return s;
+  } catch { return null; }
+}
+export function clearSession() { try { localStorage.removeItem(SESSION_KEY); } catch { } }

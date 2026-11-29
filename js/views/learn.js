@@ -1,7 +1,7 @@
 import { LANGS, unitOf, GLYPH } from '../content.js';
-import { icon, esc, tgt, yx, sfx, shuffle, sample, confetti, toast } from '../ui.js';
+import { icon, esc, tgt, yx, sfx, modal, shuffle, sample, confetti, toast } from '../ui.js';
 import { S, L, LS, unitProgress, isLessonDone, isUnitOpen, testPassed, nextLesson, completeLesson, completeTest, setLang } from '../core.js';
-import { Player, buildLesson, buildUnitTest, gen } from '../exercises.js';
+import { Player, buildLesson, buildUnitTest, gen, savedSession, clearSession } from '../exercises.js';
 import { speak, canSpeak } from '../speech.js';
 import { save, addXP } from '../store.js';
 import { go } from '../app.js';
@@ -68,8 +68,9 @@ export function lessonView(app, lang, uid, li) {
   const u = unitOf(lang, uid); li = +li;
   if (!u || !u.lessons[li]) return go('learn');
   if (!isUnitOpen(lang, u.id)) { toast('היחידה עדיין נעולה'); return go('learn'); }
-  new Player(app, {
-    lang, seq: buildLesson(lang, u, li),
+  const key = `lesson-${lang}-${u.id}-${li}`;
+  const start = resume => new Player(app, {
+    lang, seq: buildLesson(lang, u, li), saveKey: key, resume,
     onExit: () => go('learn'),
     onFinish: r => {
       const xp = completeLesson(lang, u.id, li, r.score, r.secs);
@@ -77,6 +78,7 @@ export function lessonView(app, lang, uid, li) {
       resultScreen(app, { title: r.score >= 80 ? 'שיעור מצוין!' : r.score >= 50 ? 'שיעור הושלם' : 'הושלם – כדאי לחזור עליו', ...r, xp, lang, again: `#lesson-${lang}-${u.id}-${li}`, next: nextHref(lang, nx), nextLabel: nx ? 'לשיעור הבא' : 'למסלול' });
     }
   });
+  askResume(app, key, start);
 }
 
 export function testView(app, lang, uid) {
@@ -86,8 +88,9 @@ export function testView(app, lang, uid) {
   app.innerHTML = `<div class="player"><div class="result-hero"><span class="gi" style="width:72px;height:72px;border-radius:22px;display:grid;place-items:center;background:color-mix(in srgb,var(--accent) 14%,transparent);color:var(--accent)">${icon('target')}</span>
     <h1>מבחן יחידה ${u.id}: ${esc(u.title)}</h1><p class="muted">כ-15 שאלות מכל סוגי התרגול. ציון 70% ומעלה פותח את היחידה הבאה. בלי חזרות על טעויות במהלך המבחן.</p></div>
     <div class="player-actions"><a class="btn" href="#learn">לא עכשיו</a><button class="btn primary" data-go>התחל מבחן</button></div></div>`;
-  app.querySelector('[data-go]').onclick = () => new Player(app, {
-    lang, seq: buildUnitTest(lang, u), retry: false, onExit: () => go('learn'),
+  const key = `test-${lang}-${u.id}`;
+  const start = resume => new Player(app, {
+    lang, seq: buildUnitTest(lang, u), retry: false, saveKey: key, resume, onExit: () => go('learn'),
     onFinish: r => {
       const xp = completeTest(lang, u.id, r.score), pass = r.score >= 70;
       const nxt = LANGS[lang].units.find(x => x.id === u.id + 1);
@@ -96,6 +99,8 @@ export function testView(app, lang, uid) {
         extra: pass && nxt ? `<span class="pill ok">נפתחה יחידה ${nxt.id}: ${esc(nxt.title)}</span>` : (!pass ? '<span class="pill warn">צריך 70% כדי לעבור</span>' : '') });
     }
   });
+  app.querySelector('[data-go]').onclick = () => start(null);
+  if (savedSession(key)) askResume(app, key, start);
 }
 
 // מבחן רמה: 2 שאלות מכל יחידה, מהקל לקשה
@@ -179,4 +184,20 @@ function alphaQuiz(app, lang) {
     });
   };
   draw();
+}
+
+// אם יש שיעור שנעצר באמצע – שואלים אם להמשיך
+function askResume(app, key, start) {
+  const ss = savedSession(key);
+  if (!ss) return start(null);
+  const total = ss.seq.length, at = Math.min(ss.i + 1, total);
+  modal(`<h2>להמשיך מאיפה שעצרת?</h2><p class="muted">עצרת בשאלה ${at} מתוך ${total}.</p>
+    <div class="bar"><i style="width:${Math.round(ss.i / total * 100)}%"></i></div>
+    <div class="row"><button class="btn primary" data-cont style="flex:1">המשך מאיפה שעצרתי</button><button class="btn" data-new style="flex:1">התחל מחדש</button></div>`, {
+    dismissible: false,
+    onMount: (el, close) => {
+      el.querySelector('[data-cont]').onclick = () => { close(); start(ss); };
+      el.querySelector('[data-new]').onclick = () => { close(); clearSession(); start(null); };
+    }
+  });
 }
