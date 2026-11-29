@@ -16,10 +16,12 @@ export function accountModal(onDone) {
     box.innerHTML = `<span class="gi" style="width:52px;height:52px;border-radius:16px;display:grid;place-items:center;background:color-mix(in srgb,var(--accent) 14%,transparent);color:var(--accent)">${icon('cloud')}</span>
       <h2>${mode === 'signup' ? 'יצירת משתמש' : mode === 'signin' ? 'כניסה למשתמש' : 'איפוס סיסמה'}</h2>
       <p class="muted small">${mode === 'reset' ? 'נשלח לך אימייל עם קישור לבחירת סיסמה חדשה.' : 'עם משתמש, ההתקדמות נשמרת בענן ומתעדכנת אוטומטית בין הפלאפון למחשב. ההתקדמות שכבר יש במכשיר הזה תישמר.'}</p>
-      <label class="field">אימייל<input type="email" data-email dir="ltr" autocomplete="email" inputmode="email" placeholder="name@gmail.com"></label>
-      ${mode !== 'reset' ? `<label class="field">סיסמה${mode === 'signup' ? ' (לפחות 6 תווים)' : ''}<input type="password" data-pw dir="ltr" autocomplete="${mode === 'signup' ? 'new-password' : 'current-password'}"></label>` : ''}
+      <form class="stack" data-form method="post" action="#" autocomplete="on">
+      <label class="field">אימייל<input type="email" name="username" id="lh-email" data-email dir="ltr" autocomplete="username" inputmode="email" autocapitalize="off" placeholder="name@gmail.com" required></label>
+      ${mode !== 'reset' ? `<label class="field">סיסמה${mode === 'signup' ? ' (לפחות 6 תווים)' : ''}<input type="password" name="password" id="lh-pw" data-pw dir="ltr" autocomplete="${mode === 'signup' ? 'new-password' : 'current-password'}" ${mode === 'signup' ? 'passwordrules="minlength: 6;"' : ''} required></label>` : ''}
       <div class="small" data-err style="color:var(--bad)"></div>
-      <button class="btn primary block" data-go>${mode === 'signup' ? 'צור משתמש' : mode === 'signin' ? 'היכנס' : 'שלח קישור לאיפוס'}</button>
+      <button type="submit" class="btn primary block" data-go>${mode === 'signup' ? 'צור משתמש' : mode === 'signin' ? 'היכנס' : 'שלח קישור לאיפוס'}</button>
+      </form>
       <div class="row small" style="justify-content:center;gap:14px">
         ${mode !== 'signup' ? '<button class="btn sm ghost" data-m="signup">אין לי משתמש – הרשמה</button>' : '<button class="btn sm ghost" data-m="signin">כבר יש לי משתמש – כניסה</button>'}
         ${mode === 'signin' ? '<button class="btn sm ghost" data-m="reset">שכחתי סיסמה</button>' : ''}
@@ -33,12 +35,13 @@ export function accountModal(onDone) {
       try {
         if (mode === 'reset') { await resetPassword(email); toast('נשלח אימייל לאיפוס הסיסמה', 4000); mode = 'signin'; draw(box); return; }
         if (mode === 'signup') await signUp(email, pw); else await signIn(email, pw);
+        try { if (window.PasswordCredential && mode !== 'reset') navigator.credentials.store(new PasswordCredential({ id: email, password: pw, name: email })); } catch { }
         close(); toast(status.state === 'ok' ? 'מחובר! ההתקדמות מסונכרנת בענן.' : 'מחובר. ' + (status.error || ''), 3500);
         onDone && onDone();
       } catch (e) { err.textContent = e.message; go.disabled = false; go.textContent = mode === 'signup' ? 'צור משתמש' : 'היכנס'; }
     };
-    go.onclick = submit;
-    box.querySelectorAll('input').forEach(i => i.onkeydown = e => { if (e.key === 'Enter') submit(); });
+    // טופס אמיתי – כך האייפון ו-Chrome מציעים לשמור את הסיסמה במחזיק הסיסמאות
+    box.querySelector('[data-form]').onsubmit = e => { e.preventDefault(); submit(); };
     setTimeout(() => box.querySelector('[data-email]').focus(), 60);
   }
 }
