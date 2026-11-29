@@ -4,12 +4,14 @@ import { S } from '../core.js';
 import { save, store, exportData, importData, resetAll } from '../store.js';
 import { speak, voiceFor, speechSupport, canListen, listen, listenReason, isIOS, isStandalone } from '../speech.js';
 import { applyTheme, drawTop, route } from '../app.js';
+import { accountCard, bindAccountCard } from './account.js';
 
 export default function settingsView(app) {
-  const p = S().profile, sup = speechSupport();
+  const p = S().profile, touch = () => { S().profileAt = Date.now(); save(); }, sup = speechSupport();
   const v = { ru: voiceFor('ru-RU'), en: voiceFor('en-US'), de: voiceFor('de-DE') };
   app.innerHTML = `<div class="stack" style="max-width:760px">
     <div class="page-head"><h1>הגדרות</h1></div>
+    ${accountCard()}
     <div class="card stack"><h2>פרופיל</h2>
       <label class="field">השם שלך<input type="text" data-name maxlength="30" value="${esc(p.name)}" placeholder="לברכה במסך הבית"></label>
       <label class="field">יעד יומי (XP)<select data-goal>${[10, 20, 30, 50, 80].map(n => `<option value="${n}" ${p.dailyGoal === n ? 'selected' : ''}>${n} XP ביום ${n <= 10 ? '(קליל)' : n <= 30 ? '(רגיל)' : '(רציני)'}</option>`).join('')}</select></label>
@@ -31,7 +33,7 @@ export default function settingsView(app) {
       ${isIOS ? `<p class="note small">באייפון: הקראה וזיהוי דיבור עובדים ב-Safari. לזיהוי דיבור צריך להפעיל את Siri ואת ההכתבה (הגדרות ← כללי ← מקלדת ← הפעל הכתבה), ולאשר גישה למיקרופון. ${isStandalone ? 'כשהאתר פתוח מהמסך הראשי, זיהוי הדיבור לפעמים לא עובד – במקרה כזה פתח ב-Safari.' : ''}</p>` : ''}
     </div>
     <div class="card stack"><h2>גיבוי ושחזור</h2>
-      <p class="muted small">ההתקדמות נשמרת רק בדפדפן הזה (${store.mode() === 'indexeddb' ? 'IndexedDB' : store.mode() === 'localstorage' ? 'localStorage' : 'זיכרון זמני'}). <b>אין סנכרון אוטומטי בין האייפון למחשב.</b> כדי להעביר התקדמות – הורד גיבוי במכשיר אחד וטען אותו במכשיר השני.</p>
+      <p class="muted small">ההתקדמות נשמרת רק בדפדפן הזה (${store.mode() === 'indexeddb' ? 'IndexedDB' : store.mode() === 'localstorage' ? 'localStorage' : 'זיכרון זמני'}). הדרך הפשוטה לעבור בין מכשירים היא משתמש עם סנכרון בענן (למעלה). הגיבוי כאן הוא העתק נוסף ליתר ביטחון.</p>
       <div class="row"><button class="btn primary" data-export>${icon('download')} הורד קובץ גיבוי</button><button class="btn" data-copy>העתק גיבוי</button>
       <label class="btn">${icon('upload')} טען גיבוי<input type="file" accept=".json,application/json" data-import hidden></label><button class="btn" data-paste>הדבק גיבוי</button></div>
     </div>
@@ -46,12 +48,13 @@ export default function settingsView(app) {
     </div></div>`;
 
   const $ = s => app.querySelector(s);
-  $('[data-name]').onchange = e => { p.name = e.target.value.trim(); save(); };
-  $('[data-goal]').onchange = e => { p.dailyGoal = +e.target.value; save(); };
-  app.querySelectorAll('[data-theme]').forEach(b => b.onclick = () => { p.theme = b.dataset.theme; save(); applyTheme(); settingsView(app); });
-  $('[data-pron]').onchange = e => { p.showPron = e.target.checked; save(); };
-  $('[data-rate]').oninput = e => { p.rate = +e.target.value; $('[data-rv]').textContent = p.rate; save(); };
-  $('[data-yi]').onchange = e => { p.yiApprox = e.target.checked; save(); settingsView(app); };
+  bindAccountCard(app, () => { settingsView(app); drawTop(); });
+  $('[data-name]').onchange = e => { p.name = e.target.value.trim(); touch(); };
+  $('[data-goal]').onchange = e => { p.dailyGoal = +e.target.value; touch(); };
+  app.querySelectorAll('[data-theme]').forEach(b => b.onclick = () => { p.theme = b.dataset.theme; touch(); applyTheme(); settingsView(app); });
+  $('[data-pron]').onchange = e => { p.showPron = e.target.checked; touch(); };
+  $('[data-rate]').oninput = e => { p.rate = +e.target.value; $('[data-rv]').textContent = p.rate; touch(); };
+  $('[data-yi]').onchange = e => { p.yiApprox = e.target.checked; touch(); settingsView(app); };
   app.querySelectorAll('[data-test]').forEach(b => b.onclick = () => {
     const l = b.dataset.test;
     const ok = l === 'yi' ? speak({ t: 'וואס מאכסטו', p: 'vus makhstu' }, 'yi', { btn: b }) : speak(l === 'ru' ? 'Привет! Как дела?' : 'Hello! How are you today?', l, { btn: b });

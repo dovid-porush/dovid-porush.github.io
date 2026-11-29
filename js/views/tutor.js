@@ -27,7 +27,7 @@ export function tutorView(app) {
     </div>
     <div class="grid g2">${Lg.scenarios.map(sc => `<a class="card game-card" href="#talk-${lang}-${sc.id}"><span class="gi">${icon(done[sc.id] ? 'check' : 'tutor')}</span><div><h3>${esc(sc.title)}</h3><p class="muted small">${esc(sc.desc)} · ${sc.turns.length} שלבים${done[sc.id] ? ` · הושלם (${done[sc.id]}%)` : ''}</p></div></a>`).join('')}</div>
   </div>`;
-  app.querySelectorAll('[data-lv]').forEach(b => b.onclick = () => { S().profile.tutorLevel = b.dataset.lv; save(); tutorView(app); });
+  app.querySelectorAll('[data-lv]').forEach(b => b.onclick = () => { S().profile.tutorLevel = b.dataset.lv; S().profileAt = Date.now(); save(); tutorView(app); });
 }
 
 export function talkView(app, lang, scId) {

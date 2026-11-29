@@ -21,6 +21,8 @@ export function freshState() {
   };
 }
 
+export function migrateState(s) { return migrate(s); }
+export const hooks = { onSave: null };
 function migrate(s) {
   const f = freshState();
   s = Object.assign(f, s || {});
@@ -56,12 +58,13 @@ export async function load() {
 }
 
 let saveT = null;
-export function save(now = false) {
+export function save(now = false, silent = false) {
   clearTimeout(saveT);
   const run = async () => {
     const snap = JSON.parse(JSON.stringify(store.state));
     try { if (db) await idbPut(snap); } catch { }
     try { localStorage.setItem(LS, JSON.stringify(snap)); } catch { }
+    if (!silent) hooks.onSave && hooks.onSave();
   };
   if (now) return run();
   saveT = setTimeout(run, 300);

@@ -11,6 +11,8 @@ import { tutorView, talkView } from './views/tutor.js';
 import { gamesView, gameView } from './views/games.js';
 import statsView from './views/stats.js';
 import settingsView from './views/settings.js';
+import { cloudReady, user, syncNow, onSyncChange, status, hasPending } from './sync.js';
+import { accountModal, syncLabel } from './views/account.js';
 
 const NAV = [
   ['home', 'בית', 'home'], ['learn', 'לימוד', 'learn'], ['vocab', 'מילים', 'cards'],
@@ -42,11 +44,13 @@ export function drawTop() {
   $('#topbar').innerHTML = `<a class="brand" href="#home"><span class="brand-mark">L</span>LingoHeb</a>
     <div class="top-stats">
       <button class="chip" data-lang aria-label="החלף שפה"><b style="color:var(--accent)">${GLYPH[lang]}</b> ${LANGS[lang].name}</button>
+      ${cloudReady() ? `<button class="chip" data-cloud title="${syncLabel()}" aria-label="${syncLabel()}" style="color:${!user() ? 'var(--muted)' : status.state === 'error' ? 'var(--bad)' : status.state === 'ok' ? 'var(--ok)' : 'var(--muted)'}">${icon('cloud')}<span class="hide-sm">${user() ? (status.state === 'syncing' ? 'מסנכרן' : status.state === 'error' ? 'שגיאה' : 'מסונכרן') : 'התחבר'}</span></button>` : ''}
       <span class="chip" title="רצף ימים">${icon('flame')}${currentStreak()}</span>
       <span class="chip hide-sm" title="נקודות ניסיון">${icon('star')}${s.xp}</span>
       <a class="icon-btn" href="#settings" aria-label="הגדרות">${icon('settings')}</a>
     </div>`;
   $('#topbar [data-lang]').onclick = langPicker;
+  const cl = $('#topbar [data-cloud]'); if (cl) cl.onclick = () => user() ? go('settings') : accountModal(() => route());
 }
 export function langPicker() {
   modal(`<h2>באיזו שפה ללמוד?</h2><div class="stack">${LANG_ORDER.map(l => `<button class="btn block" data-l="${l}" style="justify-content:flex-start;gap:14px;min-height:60px">
@@ -63,6 +67,7 @@ function route() {
   if (!view) { view = home; }
   // מעבר שפה אוטומטי לפי הנתיב
   const lp = params.find(p => LANGS[p]); if (lp && lp !== S().activeLang) setLang(lp);
+  document.documentElement.dataset.lang = S().activeLang;
   drawNav(name);
   const app = $('#app'); app.innerHTML = '';
   try { view(app, ...params); } catch (e) { console.error(e); app.innerHTML = `<div class="card"><h2>אירעה שגיאה</h2><p class="muted">${esc(e.message)}</p><a class="btn" href="#home">חזרה לבית</a></div>`; }
@@ -79,13 +84,15 @@ function onboarding() {
   modal(`<div class="stack"><span class="brand-mark" style="width:52px;height:52px;font-size:26px">L</span>
     <h1>ברוך הבא ל-LingoHeb</h1><p class="muted">לימוד רוסית, אנגלית ויידיש חסידית – הכול ישירות מעברית. ההתקדמות נשמרת במכשיר הזה.</p>
     <label class="field">איך לקרוא לך? (לא חובה)<input type="text" data-name maxlength="30" placeholder="השם שלך"></label>
+    ${cloudReady() ? `<button class="btn ghost" data-login style="align-self:flex-start">${icon('cloud')} כבר יש לי משתמש – כניסה</button>` : ''}
     <div class="field">במה נתחיל?</div>
     <div class="grid g3">${LANG_ORDER.map(l => `<button class="btn" data-l="${l}" style="min-height:64px;flex-direction:column;gap:2px"><b style="color:var(--${l});font-size:22px">${GLYPH[l]}</b>${LANGS[l].name}</button>`).join('')}</div></div>`, {
     dismissible: false,
-    onMount: (el, close) => el.querySelectorAll('[data-l]').forEach(b => b.onclick = () => {
+    onMount: (el, close) => { const lg = el.querySelector('[data-login]'); if (lg) lg.onclick = () => { close(); accountModal(() => { if (!S().profile.onboarded) { S().profile.onboarded = true; save(); } route(); }); }; el.querySelectorAll('[data-l]').forEach(b => b.onclick = () => {
       S().profile.name = el.querySelector('[data-name]').value.trim().slice(0, 30);
-      S().profile.onboarded = true; setLang(b.dataset.l); save(); close(); go('learn');
-    })
+      S().profile.onboarded = true; S().profileAt = Date.now(); setLang(b.dataset.l); save(); close();
+      if (cloudReady() && !user()) { go('learn'); setTimeout(() => accountModal(), 300); } else go('learn');
+    }); }
   });
 }
 
@@ -98,7 +105,16 @@ setInterval(() => {
   }
 }, 15e3);
 addEventListener('scroll', () => $('#topbar')?.classList.toggle('scrolled', scrollY > 4), { passive: true });
-addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') save(true); });
+addEventListener('visibilitychange', async () => {
+  if (document.visibilityState === 'hidden') { save(true); if (user() && hasPending()) syncNow(); return; }
+  if (user()) { const changed = await syncNow(); if (changed && safeToRerender()) { document.documentElement.dataset.lang = S().activeLang; route(); } }
+});
+const pullIfChanged = async () => { if (!user() || document.visibilityState !== 'visible') return; const changed = await syncNow(); if (changed && safeToRerender()) route(); };
+addEventListener('focus', pullIfChanged);
+addEventListener('pageshow', pullIfChanged);
+setInterval(pullIfChanged, 60e3);
+// לא מרעננים מסך באמצע שיעור, מבחן, משחק או שיחה
+const safeToRerender = () => !/^(lesson|test|game-|talk|review|placement)/.test(location.hash.slice(1)) && document.getElementById('overlay').hidden;
 
 (async function boot() {
   await load();
@@ -108,6 +124,8 @@ addEventListener('visibilitychange', () => { if (document.visibilityState === 'h
   addEventListener('hashchange', route);
   route();
   checkAchievements();
+  onSyncChange(() => { if (!document.querySelector('#topbar input')) drawTop(); });
+  if (user()) { const changed = await syncNow(); if (changed && safeToRerender()) { applyTheme(); document.documentElement.dataset.lang = S().activeLang; route(); } }
   if (!S().profile.onboarded) onboarding();
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => { });
 })();

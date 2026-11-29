@@ -128,7 +128,7 @@ p{margin:0}
 @keyframes pulse{50%{box-shadow:0 0 0 8px color-mix(in srgb,var(--accent) 18%,transparent)}}
 
 /* inputs */
-input[type=text],input[type=search],textarea,select{width:100%;min-height:48px;padding:10px 14px;border-radius:13px;border:1.5px solid var(--line);background:var(--card);font-size:16px}
+input[type=text],input[type=search],input[type=email],input[type=password],textarea,select{width:100%;min-height:48px;padding:10px 14px;border-radius:13px;border:1.5px solid var(--line);background:var(--card);font-size:16px}
 input:focus,textarea:focus,select:focus{border-color:var(--accent);outline:none}
 label.field{display:flex;flex-direction:column;gap:6px;font-weight:500;font-size:15px}
 .seg{display:inline-flex;background:var(--card2);padding:4px;border-radius:13px;gap:4px;flex-wrap:wrap}

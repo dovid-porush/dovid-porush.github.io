@@ -9,7 +9,7 @@ export const L = (code = S().activeLang) => LANGS[code];
 export const LS = (code = S().activeLang) => S().langs[code];
 
 export function setLang(code) {
-  S().activeLang = code; document.documentElement.dataset.lang = code; save();
+  S().activeLang = code; S().activeAt = Date.now(); document.documentElement.dataset.lang = code; save();
 }
 export const studiedCount = lang => srs.keysFor(lang).filter(k => S().cards[k].c >= 1).length;
 export const totalStudied = () => LANG_ORDER.reduce((a, l) => a + studiedCount(l), 0);
