@@ -4,11 +4,12 @@ import { S, L, LS, langProgress, nextLesson, studiedCount, totalStudied, current
 import { dayRec, today } from '../store.js';
 import * as srs from '../srs.js';
 import { go } from '../app.js';
+import { alphaDone } from './learn.js';
 import { cloudReady, user } from '../sync.js';
 import { accountModal } from './account.js';
 
 const greet = () => { const h = new Date().getHours(); return h < 5 ? 'לילה טוב' : h < 12 ? 'בוקר טוב' : h < 17 ? 'צהריים טובים' : h < 21 ? 'ערב טוב' : 'לילה טוב'; };
-export const nextHref = (lang, nx) => !nx ? `#learn` : nx.li === 'test' ? `#test-${lang}-${nx.unit.id}` : `#lesson-${lang}-${nx.unit.id}-${nx.li}`;
+export const nextHref = (lang, nx) => lang === 'ru' && !alphaDone(lang) && !LS(lang).skipAlpha ? '#alphabet-ru' : !nx ? `#learn` : nx.li === 'test' ? `#test-${lang}-${nx.unit.id}` : `#lesson-${lang}-${nx.unit.id}-${nx.li}`;
 export const nextLabel = nx => !nx ? 'כל היחידות הושלמו' : nx.li === 'test' ? `מבחן יחידה ${nx.unit.id}: ${nx.unit.title}` : `יחידה ${nx.unit.id} · שיעור ${nx.li + 1}: ${nx.unit.title}`;
 
 export default function home(app) {
@@ -33,7 +34,7 @@ export default function home(app) {
       <div class="card hero-main stack">
         <span class="hero-glyph" aria-hidden="true">${GLYPH[lang]}</span>
         <div class="row"><span class="pill" style="background:rgba(255,255,255,.2);color:#fff">${Lg.name}</span><span class="small muted">${Math.round(langProgress(lang) * 100)}% מהקורס</span></div>
-        <h2 style="font-size:24px;max-width:24ch">${esc(nextLabel(nx))}</h2>
+        <h2 style="font-size:24px;max-width:24ch">${esc(lang === 'ru' && !alphaDone(lang) && !ls.skipAlpha ? 'שלב 0: האלפבית הקירילי' : nextLabel(nx))}</h2>
         ${last ? `<p class="muted small">שיעור אחרון: יחידה ${last.id} – ${esc(last.title)}</p>` : `<p class="muted small">${ls.started ? '' : 'עוד לא התחלת. אפשר להתחיל מאפס או לעשות מבחן רמה.'}</p>`}
         <div class="row" style="margin-top:auto">
           <a class="btn" href="${nextHref(lang, nx)}">${icon('play')} ${ls.started ? 'המשך ללמוד' : 'התחל מאפס'}</a>

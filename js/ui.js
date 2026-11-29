@@ -52,6 +52,7 @@ export const pick = a => a[Math.floor(Math.random() * a.length)];
 // טקסט בשפת היעד עם כיוון נכון
 import { store } from './store.js';
 import { pointYi } from './yiddish.js';
+import { autoPron } from './translit.js';
 // טקסט בשפת היעד לתצוגה: ביידיש מוסיפים ניקוד אם ההגדרה פעילה
 export const yx = (text, lang) => (lang === 'yi' && store.state.profile.yiNikud !== false ? pointYi(text) : text);
 export const tgt = (text, lang) => `<span class="tgt" dir="${lang === 'yi' ? 'rtl' : 'ltr'}" lang="${lang}">${esc(yx(text, lang))}</span>`;
@@ -110,3 +111,13 @@ export function sfx(ok) {
     }
   } catch { }
 }
+
+// תעתיק לעזרה בקריאה (מילה: התעתיק שנכתב ידנית; משפט ברוסית: תעתיק אוטומטי)
+export function pron(x, lang) {
+  if (store.state.profile.showPron === false || lang === 'yi') return '';
+  if (x && typeof x === 'object') return x.p || autoPron(x.t, lang);
+  return autoPron(x, lang);
+}
+export const prLine = (txt, cls = '') => (txt ? `<span class="pr ${cls}">${esc(txt)}</span>` : '');
+// השמעה אוטומטית רק אם המשתמש הפעיל אותה בהגדרות
+export const autoplay = () => store.state.profile.autoplay === true;

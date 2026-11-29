@@ -315,4 +315,8 @@ input.in-ok{border-color:var(--ok)!important;background:var(--ok-bg)}input.in-ba
 @keyframes fall{to{transform:translateY(105vh) rotate(540deg)}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 .hide-sm{}
+.pr{display:block;font-size:14px;font-weight:400;color:var(--muted);line-height:1.35;margin-top:2px;direction:rtl;unicode-bidi:isolate}
+.opt.right .pr,.opt.wrong .pr,.msg.user .pr{color:rgba(255,255,255,.85)}
+.tile-w .pr{font-size:12px;margin-top:0}
+.big-word+.pr,.word-card .pr{font-size:17px}
 @media(max-width:480px){.hide-sm{display:none}.ex-prompt{font-size:20px}.opt{font-size:17px}}

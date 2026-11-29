@@ -1,5 +1,5 @@
 import { LANGS, wordByKey } from '../content.js';
-import { icon, esc, tgt, shuffle, sample, confetti, sfx } from '../ui.js';
+import { icon, esc, tgt, shuffle, sample, confetti, sfx, pron, prLine, autoplay } from '../ui.js';
 import { S, LS, checkAchievements } from '../core.js';
 import { Player, gen } from '../exercises.js';
 import * as srs from '../srs.js';
@@ -71,11 +71,11 @@ function memory(app, lang, P, done) {
   let open = [], found = 0, moves = 0; const t0 = Date.now();
   app.innerHTML = `<div class="player"><div class="spread"><a class="back" href="#games">${icon('chev')} משחקים</a><span class="pill acc" data-m>מהלכים: 0</span></div>
     <h2>משחק זיכרון</h2><p class="muted small">מצא כל מילה יחד עם התרגום שלה.</p>
-    <div class="memory">${cards.map((c, i) => `<button class="mem" data-i="${i}"><span>${c.side === 't' ? tgt(c.w.t, lang) : esc(c.w.h)}</span></button>`).join('')}</div></div>`;
+    <div class="memory">${cards.map((c, i) => `<button class="mem" data-i="${i}"><span>${c.side === 't' ? tgt(c.w.t, lang) + prLine(pron(c.w, lang)) : esc(c.w.h)}</span></button>`).join('')}</div></div>`;
   app.querySelectorAll('.mem').forEach(b => b.onclick = () => {
     if (b.classList.contains('up') || b.classList.contains('done') || open.length >= 2) return;
     const c = cards[+b.dataset.i]; b.classList.add('up'); open.push([b, c]);
-    if (c.side === 't' && canSpeak(lang)) speak(c.w, lang);
+    if (c.side === 't' && canSpeak(lang) && autoplay()) speak(c.w, lang);
     if (open.length === 2) {
       moves++; app.querySelector('[data-m]').textContent = `מהלכים: ${moves}`;
       const [[b1, c1], [b2, c2]] = open;
@@ -92,8 +92,8 @@ function race(app, lang, P, done) {
     const w = P[Math.floor(Math.random() * P.length)], flip = Math.random() < .5;
     const opts = shuffle([w, ...sample(P.filter(x => x.key !== w.key && x.h !== w.h), 3)]);
     app.innerHTML = `<div class="player"><div class="spread"><button class="icon-btn" data-x>${icon('x')}</button><span class="timer" data-t>${left}</span><span class="pill ok">${right} נכונות</span></div>
-      <div class="card word-card"><div class="big-word">${flip ? esc(w.h) : tgt(w.t, lang)}</div></div>
-      <div class="options">${opts.map((o, i) => `<button class="opt" data-i="${i}">${flip ? tgt(o.t, lang) : esc(o.h)}</button>`).join('')}</div></div>`;
+      <div class="card word-card"><div class="big-word">${flip ? esc(w.h) : tgt(w.t, lang)}</div>${flip ? '' : prLine(pron(w, lang))}</div>
+      <div class="options">${opts.map((o, i) => `<button class="opt" data-i="${i}">${flip ? tgt(o.t, lang) + prLine(pron(o, lang)) : esc(o.h)}</button>`).join('')}</div></div>`;
     app.querySelector('[data-x]').onclick = () => { clearInterval(timer); go('games'); };
     app.querySelectorAll('.opt').forEach(b => b.onclick = () => {
       const ok = opts[+b.dataset.i] === w; recordAnswer(ok); sfx(ok); srs.review(w.key, ok ? 4 : 1);

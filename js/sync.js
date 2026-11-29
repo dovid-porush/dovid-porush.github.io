@@ -110,6 +110,9 @@ export function merge(a, b) {
     r.time = Math.max(x.time || 0, y.time || 0);
     r.convos = Math.max(x.convos || 0, y.convos || 0);
     r.alphabet = Math.max(x.alphabet || 0, y.alphabet || 0);
+    r.skipAlpha = !!(x.skipAlpha || y.skipAlpha);
+    r.alphaParts = { ...(x.alphaParts || {}) };
+    for (const [g, v] of Object.entries(y.alphaParts || {})) r.alphaParts[g] = Math.max(r.alphaParts[g] || 0, v);
     r.placement = x.placement ?? y.placement ?? null;
     r.lessons = { ...(x.lessons || {}) };
     for (const [id, v] of Object.entries(y.lessons || {})) r.lessons[id] = r.lessons[id] ? { best: Math.max(r.lessons[id].best, v.best), at: Math.max(r.lessons[id].at, v.at) } : v;

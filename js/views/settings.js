@@ -24,6 +24,7 @@ export default function settingsView(app) {
       <label class="switch"><span>צלילים בתשובה<br><span class="muted small">צליל קצר לתשובה נכונה ולתשובה שגויה</span></span><input type="checkbox" data-sfx ${p.sfx !== false ? 'checked' : ''}></label>
     </div>
     <div class="card stack"><h2>קול ודיבור</h2>
+      <label class="switch"><span>השמעה אוטומטית<br><span class="muted small">כבוי: הקול נשמע רק כשלוחצים על כפתור הרמקול. דלוק: מילים ומשפטים מושמעים מעצמם.</span></span><input type="checkbox" data-auto ${p.autoplay ? 'checked' : ''}></label>
       <label class="field">מהירות הקראה: <span data-rv>${p.rate}</span><input type="range" min="0.5" max="1.2" step="0.05" value="${p.rate}" data-rate></label>
       <div class="row"><button class="btn sm" data-test="ru">${icon('sound')} בדיקת קול רוסית</button><button class="btn sm" data-test="en">${icon('sound')} בדיקת קול אנגלית</button><button class="btn sm" data-mic>${icon('mic')} בדיקת מיקרופון</button></div>
       <div class="small"><div class="kv"><span>הקראה (SpeechSynthesis)</span><b>${sup.synth ? 'נתמכת' : 'לא נתמכת'}</b></div>
@@ -59,6 +60,7 @@ export default function settingsView(app) {
   $('[data-rate]').oninput = e => { p.rate = +e.target.value; $('[data-rv]').textContent = p.rate; touch(); };
   $('[data-yi]').onchange = e => { p.yiVoice = e.target.checked; touch(); settingsView(app); };
   app.querySelectorAll('[data-dia]').forEach(b => b.onclick = () => { p.yiDialect = b.dataset.dia; touch(); settingsView(app); });
+  $('[data-auto]').onchange = e => { p.autoplay = e.target.checked; touch(); };
   $('[data-nikud]').onchange = e => { p.yiNikud = e.target.checked; touch(); };
   $('[data-sfx]').onchange = e => { p.sfx = e.target.checked; touch(); };
   app.querySelectorAll('[data-test]').forEach(b => b.onclick = () => {

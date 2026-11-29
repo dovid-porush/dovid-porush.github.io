@@ -1,6 +1,6 @@
 // מנוע התרגילים: יצירת תרגילים מתוך יחידות ונגן שמריץ רצף תרגילים עם משוב מיידי
 import { LANGS, wordByKey } from './content.js';
-import { icon, esc, tgt, yx, sfx, shuffle, sample, pick, toast } from './ui.js';
+import { icon, esc, tgt, yx, sfx, pron, prLine, autoplay, shuffle, sample, pick, toast } from './ui.js';
 import { speak, canSpeak, canListen, listen, listenReason } from './speech.js';
 import { judgeTyped, variants, similarity, normalize, tokens, missingWords } from './text.js';
 import * as srs from './srs.js';
@@ -152,7 +152,7 @@ export class Player {
     });
     this.fb.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     // השמעה אוטומטית של התשובה הנכונה
-    if (ex.w && canSpeak(this.lang)) speak(ex.w, this.lang);
+    if (ex.w && canSpeak(this.lang) && autoplay()) speak(ex.w, this.lang);
   }
   next() { this.i++; this.render(); }
   wordExplain(w) {
@@ -173,12 +173,12 @@ export class Player {
       <div class="mean">${esc(w.h)}</div>
       ${w.n ? `<div class="note info small">הערה: ${esc(w.n)}</div>` : ''}
       ${w.alts?.length ? `<div class="small muted">אפשר גם: ${w.alts.map(a => tgt(a, this.lang)).join(' · ')}</div>` : ''}
-      ${w.e ? `<div class="example"><div style="flex:1"><span class="tgt" dir="${this.dir}">${esc(yx(w.e, this.lang))}</span><span class="muted small">${esc(w.eh)}</span></div><button class="speak-btn" data-say-ex ${canSpeak(this.lang) ? '' : 'disabled'} aria-label="השמע משפט">${icon('sound')}</button></div>` : ''}
+      ${w.e ? `<div class="example"><div style="flex:1"><span class="tgt" dir="${this.dir}">${esc(yx(w.e, this.lang))}</span>${prLine(pron(w.e, this.lang))}<span class="muted small">${esc(w.eh)}</span></div><button class="speak-btn" data-say-ex ${canSpeak(this.lang) ? '' : 'disabled'} aria-label="השמע משפט">${icon('sound')}</button></div>` : ''}
     </div>`;
     this.bindSay(w);
     const exb = this.body.querySelector('[data-say-ex]');
     if (exb) exb.onclick = () => speak(w.e, this.lang, { btn: exb });
-    if (canSpeak(this.lang)) setTimeout(() => speak(w, this.lang), 250);
+    if (canSpeak(this.lang) && autoplay()) setTimeout(() => speak(w, this.lang), 250);
     srs.ensure(w.key);
     this.setActions(`<button class="btn primary block" data-next>הבנתי, המשך</button>`, a => a.querySelector('[data-next]').onclick = () => this.next());
   }
@@ -195,32 +195,32 @@ export class Player {
   }
   r_mc_t2h(ex) {
     const w = ex.w;
-    this.mc(ex, `<div class="card word-card"><div class="row" style="justify-content:center">${this.speakBtn(w)}<div class="big-word">${tgt(w.t, this.lang)}</div></div><div class="muted">מה פירוש המילה?</div></div>`,
+    this.mc(ex, `<div class="card word-card"><div class="row" style="justify-content:center">${this.speakBtn(w)}<div class="big-word">${tgt(w.t, this.lang)}</div></div>${prLine(pron(w, this.lang))}<div class="muted">מה פירוש המילה?</div></div>`,
       o => esc(o.h), o => o === w, esc(w.h), o => `בחרת «${esc(o.h)}» – זה התרגום של ${tgt(o.t, this.lang)}.<br>${this.wordExplain(w)}`);
     this.bindSay(w);
   }
   r_mc_h2t(ex) {
     const w = ex.w;
-    this.mc(ex, `<div class="ex-prompt">איך אומרים «${esc(w.h)}»?</div>`, o => tgt(o.t, this.lang), o => o === w, tgt(w.t, this.lang),
+    this.mc(ex, `<div class="ex-prompt">איך אומרים «${esc(w.h)}»?</div>`, o => tgt(o.t, this.lang) + prLine(pron(o, this.lang)), o => o === w, tgt(w.t, this.lang),
       o => `${tgt(o.t, this.lang)} פירושו «${esc(o.h)}».<br>${this.wordExplain(w)}`);
   }
   r_listen(ex) {
     const w = ex.w;
-    this.mc(ex, `<div class="card word-card">${this.speakBtn(w, true)}<div class="muted">הקשב ובחר את המילה ששמעת</div><button class="btn sm ghost" data-slow>${icon('turtle')} לאט</button></div>`,
-      o => tgt(o.t, this.lang), o => o === w, tgt(w.t, this.lang), o => `שמעת ${tgt(w.t, this.lang)} (${esc(w.h)}), ולא ${tgt(o.t, this.lang)} (${esc(o.h)}).`);
+    this.mc(ex, `<div class="card word-card">${this.speakBtn(w, true)}<div class="muted">לחץ על הרמקול, הקשב ובחר את המילה ששמעת</div><button class="btn sm ghost" data-slow>${icon('turtle')} לאט</button></div>`,
+      o => tgt(o.t, this.lang) + prLine(pron(o, this.lang)), o => o === w, tgt(w.t, this.lang), o => `שמעת ${tgt(w.t, this.lang)} (${esc(w.h)}), ולא ${tgt(o.t, this.lang)} (${esc(o.h)}).`);
     this.bindSay(w);
     this.body.querySelector('[data-slow]').onclick = e => speak(w, this.lang, { rate: 0.55 });
-    setTimeout(() => speak(w, this.lang), 300);
+    if (autoplay()) setTimeout(() => speak(w, this.lang), 300);
   }
   r_match(ex) {
     const left = shuffle(ex.ws), right = shuffle(ex.ws);
     this.body.innerHTML = `<div class="ex-prompt">התאם כל מילה לתרגום שלה</div><div class="match">
-      <div class="options">${left.map(w => `<button class="opt" data-k="${w.key}" data-side="t">${tgt(w.t, this.lang)}</button>`).join('')}</div>
+      <div class="options">${left.map(w => `<button class="opt" data-k="${w.key}" data-side="t">${tgt(w.t, this.lang)}${prLine(pron(w, this.lang))}</button>`).join('')}</div>
       <div class="options">${right.map(w => `<button class="opt" data-k="${w.key}" data-side="h">${esc(w.h)}</button>`).join('')}</div></div>`;
     let sel = null, left_n = ex.ws.length, errors = 0;
     this.body.querySelectorAll('.opt').forEach(b => b.onclick = () => {
       if (b.classList.contains('gone')) return;
-      if (b.dataset.side === 't') { const w = ex.ws.find(x => x.key === b.dataset.k); if (canSpeak(this.lang)) speak(w, this.lang); }
+      if (b.dataset.side === 't' && autoplay()) { const w = ex.ws.find(x => x.key === b.dataset.k); if (canSpeak(this.lang)) speak(w, this.lang); }
       if (!sel || sel.dataset.side === b.dataset.side) { this.body.querySelectorAll('.sel').forEach(x => x.classList.remove('sel')); sel = b; b.classList.add('sel'); return; }
       if (sel.dataset.k === b.dataset.k) {
         [sel, b].forEach(x => { x.classList.remove('sel'); x.classList.add('right'); setTimeout(() => x.classList.add('gone'), 250); });
@@ -237,8 +237,8 @@ export class Player {
   }
   r_fill(ex) {
     const w = ex.w;
-    this.mc(ex, `<div class="ex-prompt">השלם את המשפט</div><div class="card"><div class="tgt" dir="${this.dir}" style="font-size:21px">${esc(yx(ex.before, this.lang))}<span style="border-bottom:3px solid var(--accent);padding:0 26px">&nbsp;</span>${esc(yx(ex.after, this.lang))}</div><div class="muted small" style="margin-top:6px">${esc(w.eh)}</div></div>`,
-      o => tgt(o, this.lang), o => o === ex.answer, tgt(w.e, this.lang), o => `המשפט המלא: ${tgt(w.e, this.lang)} – ${esc(w.eh)}.<br>${this.wordExplain(w)}`);
+    this.mc(ex, `<div class="ex-prompt">השלם את המשפט</div><div class="card"><div class="tgt" dir="${this.dir}" style="font-size:21px">${esc(yx(ex.before, this.lang))}<span style="border-bottom:3px solid var(--accent);padding:0 26px">&nbsp;</span>${esc(yx(ex.after, this.lang))}</div>${prLine(pron(ex.before + '…' + ex.after, this.lang))}<div class="muted small" style="margin-top:6px">${esc(w.eh)}</div></div>`,
+      o => tgt(o, this.lang) + prLine(pron(o, this.lang)), o => o === ex.answer, tgt(w.e, this.lang), o => `המשפט המלא: ${tgt(w.e, this.lang)} – ${esc(w.eh)}.<br>${this.wordExplain(w)}`);
   }
   r_type(ex) {
     const w = ex.w, kbd = this.lang === 'ru';
@@ -275,9 +275,9 @@ export class Player {
     this.body.innerHTML = `<div class="ex-prompt">תרגם: «${esc(s.h)}»</div>
       ${s.l ? `<div class="note info small">מילולית: «${esc(s.l)}»</div>` : ''}
       <div class="tiles answer" data-ans dir="${this.dir}"></div>
-      <div class="tiles" data-bank dir="${this.dir}">${ex.tiles.map((t, i) => `<button class="tile-w" data-i="${i}" lang="${this.lang}">${esc(yx(t, this.lang))}</button>`).join('')}</div>`;
+      <div class="tiles" data-bank dir="${this.dir}">${ex.tiles.map((t, i) => `<button class="tile-w" data-i="${i}" lang="${this.lang}">${esc(yx(t, this.lang))}${prLine(pron(t, this.lang))}</button>`).join('')}</div>`;
     const ans = this.body.querySelector('[data-ans]'), bank = this.body.querySelector('[data-bank]');
-    const draw = () => { ans.innerHTML = chosen.map((i, n) => `<button class="tile-w" data-n="${n}" lang="${this.lang}">${esc(yx(ex.tiles[i], this.lang))}</button>`).join(''); bank.querySelectorAll('.tile-w').forEach(b => b.classList.toggle('used', chosen.includes(+b.dataset.i))); ans.querySelectorAll('.tile-w').forEach(b => b.onclick = () => { if (this.locked) return; chosen.splice(+b.dataset.n, 1); draw(); }); };
+    const draw = () => { ans.innerHTML = chosen.map((i, n) => `<button class="tile-w" data-n="${n}" lang="${this.lang}">${esc(yx(ex.tiles[i], this.lang))}${prLine(pron(ex.tiles[i], this.lang))}</button>`).join(''); bank.querySelectorAll('.tile-w').forEach(b => b.classList.toggle('used', chosen.includes(+b.dataset.i))); ans.querySelectorAll('.tile-w').forEach(b => b.onclick = () => { if (this.locked) return; chosen.splice(+b.dataset.n, 1); draw(); }); };
     bank.querySelectorAll('.tile-w').forEach(b => b.onclick = () => { if (this.locked || chosen.includes(+b.dataset.i)) return; chosen.push(+b.dataset.i); draw(); });
     this.setActions(`<button class="btn ghost" data-skip>לא יודע</button><button class="btn primary" data-check>בדוק</button>`, a => {
       a.querySelector('[data-check]').onclick = () => {
@@ -286,16 +286,16 @@ export class Player {
         const ok = normalize(said, this.lang) === normalize(s.t, this.lang); ans.classList.add(ok ? 'ok' : 'bad');
         const miss = missingWords(said, s.t, this.lang);
         this.answer(ex, ok, { right: tgt(s.t, this.lang), explain: ok ? `${tgt(s.t, this.lang)} – ${esc(s.h)}${s.l ? ` (מילולית: ${esc(s.l)})` : ''}` : `בנית: ${tgt(said, this.lang)}.${miss.length ? ` חסר או לא במקום: ${miss.map(m => tgt(m, this.lang)).join(', ')}.` : ' סדר המילים שונה.'}` });
-        if (canSpeak(this.lang)) speak(s.t, this.lang);
+        if (canSpeak(this.lang) && autoplay()) speak(s.t, this.lang);
       };
       a.querySelector('[data-skip]').onclick = () => this.answer(ex, false, { right: tgt(s.t, this.lang), explain: esc(s.h) + (s.l ? ` (מילולית: ${esc(s.l)})` : '') });
     });
   }
   r_sent(ex) {
     const s = ex.s, can = canSpeak(this.lang);
-    this.body.innerHTML = `<div class="ex-prompt">מה פירוש המשפט?</div><div class="card row" style="flex-wrap:nowrap">${can ? `<button class="speak-btn" data-ss>${icon('sound')}</button>` : ''}<div class="tgt" dir="${this.dir}" style="font-size:21px">${esc(yx(s.t, this.lang))}</div></div>
+    this.body.innerHTML = `<div class="ex-prompt">מה פירוש המשפט?</div><div class="card row" style="flex-wrap:nowrap">${can ? `<button class="speak-btn" data-ss>${icon('sound')}</button>` : ''}<div class="tgt" dir="${this.dir}" style="font-size:21px">${esc(yx(s.t, this.lang))}${prLine(pron(s.t, this.lang))}</div></div>
       <div class="options">${ex.opts.map((o, i) => `<button class="opt" data-i="${i}">${esc(o.h)}</button>`).join('')}</div>`;
-    const ss = this.body.querySelector('[data-ss]'); if (ss) { ss.onclick = () => speak(s.t, this.lang, { btn: ss }); setTimeout(() => speak(s.t, this.lang), 300); }
+    const ss = this.body.querySelector('[data-ss]'); if (ss) { ss.onclick = () => speak(s.t, this.lang, { btn: ss }); if (autoplay()) setTimeout(() => speak(s.t, this.lang), 300); }
     this.body.querySelectorAll('.opt').forEach(b => b.onclick = () => {
       if (this.locked) return;
       const o = ex.opts[+b.dataset.i], ok = o.t === s.t;
@@ -309,7 +309,7 @@ export class Player {
     const x = ex.x, lang = this.lang, text = x.t, can = canListen(lang), canTTS = canSpeak(lang);
     this.body.innerHTML = `<div class="ex-prompt">אמור בקול:</div>
       <div class="card word-card">${canTTS ? this.speakBtn(x) : ''}<div class="big-word">${tgt(text, lang)}</div>
-      ${x.p && store.state.profile.showPron ? `<div class="pron"><bdi>${esc(x.p)}</bdi></div>` : ''}<div class="muted">${esc(x.h || '')}</div></div>
+      ${pron(x, lang) ? `<div class="pron"><bdi>${esc(pron(x, lang))}</bdi></div>` : ''}<div class="muted">${esc(x.h || '')}</div></div>
       ${can ? `<button class="mic" data-mic aria-label="הקלט">${icon('mic')}</button><div class="muted small" data-st style="text-align:center">לחץ על המיקרופון ודבר</div>`
         : `<div class="note small">${esc(listenReason(lang))}<br>תרגול חלופי: ${canTTS ? 'הקשב להגייה, ' : ''}אמור את המילה בקול, ודרג את עצמך בכנות.</div>`}`;
     this.bindSay(x);

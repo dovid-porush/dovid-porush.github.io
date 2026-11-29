@@ -1,5 +1,5 @@
 import { LANGS, wordByKey } from '../content.js';
-import { icon, esc, tgt, yx, toast, sfx } from '../ui.js';
+import { icon, esc, tgt, yx, toast, sfx, pron, prLine, autoplay } from '../ui.js';
 import { S } from '../core.js';
 import * as srs from '../srs.js';
 import { speak, canSpeak } from '../speech.js';
@@ -42,7 +42,7 @@ export function vocabView(app) {
         ${canS ? `<button class="speak-btn" data-say aria-label="השמע">${icon('sound')}</button>` : '<span></span>'}
         <div><div>${tgt(w.t, lang)} ${srs.isHard(c) ? '<span class="pill bad">קשה</span>' : srs.isLearned(c) ? '<span class="pill ok">נלמדה</span>' : c?.flag === 'review' ? '<span class="pill warn">לחזרה</span>' : ''}</div>
           <div class="muted small">${esc(w.h)}${showP && w.p ? ' · <bdi>' + esc(w.p) + '</bdi>' : ''}</div>
-          ${w.e ? `<div class="small" style="margin-top:3px"><span class="tgt" dir="${Lg.dir}">${esc(yx(w.e, lang))}</span> <span class="muted">– ${esc(w.eh)}</span></div>` : ''}
+          ${w.e ? `<div class="small" style="margin-top:3px"><span class="tgt" dir="${Lg.dir}">${esc(yx(w.e, lang))}</span> <span class="muted">– ${esc(w.eh)}</span>${prLine(pron(w.e, lang))}</div>` : ''}
           <div class="row" style="margin-top:8px;gap:6px">
             <button class="btn sm" data-a="known">${icon('check')} אני מכיר</button>
             <button class="btn sm" data-a="hard">עדיין מתקשה</button>
@@ -98,7 +98,7 @@ export function reviewView(app) {
         <div data-tap class="muted small">הקש כדי לראות את התשובה</div></div>
       <div class="player-actions" data-a><button class="btn primary block" data-show>הצג תשובה</button></div></div>`;
     app.querySelector('[data-x]').onclick = () => go('vocab');
-    const sb = app.querySelector('[data-say]'); if (sb) { sb.onclick = e => { e.stopPropagation(); speak(w, lang, { btn: sb }); }; speak(w, lang); }
+    const sb = app.querySelector('[data-say]'); if (sb) { sb.onclick = e => { e.stopPropagation(); speak(w, lang, { btn: sb }); }; if (autoplay()) speak(w, lang); }
     const show = () => {
       app.querySelector('[data-back]').hidden = false; app.querySelector('[data-tap]').hidden = true;
       app.querySelector('[data-a]').innerHTML = `<div class="rate" style="width:100%">

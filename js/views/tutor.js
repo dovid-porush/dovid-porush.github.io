@@ -1,5 +1,5 @@
 import { LANGS } from '../content.js';
-import { icon, esc, tgt, yx, confetti, sfx } from '../ui.js';
+import { icon, esc, tgt, yx, confetti, sfx, pron, prLine, autoplay } from '../ui.js';
 import { S, LS, checkAchievements } from '../core.js';
 import { ScenarioTutor } from '../tutor-engine.js';
 import { speak, canSpeak, canListen, listen, listenReason, stopSpeaking, isIOS, isStandalone } from '../speech.js';
@@ -53,16 +53,16 @@ export function talkView(app, lang, scId) {
     const el = document.createElement('div');
     if (m.role === 'tutor') {
       el.className = 'msg tutor';
-      el.innerHTML = `${tgt(m.t, lang)}<div class="he" ${beginner ? '' : 'hidden'}>${esc(m.h)}</div>
+      el.innerHTML = `${tgt(m.t, lang)}${prLine(pron(m.t, lang))}<div class="he" ${beginner ? '' : 'hidden'}>${esc(m.h)}</div>
         <div class="msg-tools">${ttsOk ? `<button data-a="say">${icon('sound')} השמע</button><button data-a="slow">${icon('turtle')} לאט</button>` : ''}${beginner ? '' : `<button data-a="tr">${icon('translate')} תרגום</button>`}</div>`;
       el.querySelectorAll('[data-a]').forEach(b => b.onclick = () => {
         if (b.dataset.a === 'say') speak(m.t, lang, { rate });
         if (b.dataset.a === 'slow') speak(m.t, lang, { rate: 0.55 });
         if (b.dataset.a === 'tr') el.querySelector('.he').hidden = false;
       });
-      if (ttsOk) setTimeout(() => speak(m.t, lang, { rate }), 200);
+      if (ttsOk && autoplay()) setTimeout(() => speak(m.t, lang, { rate }), 200);
     } else if (m.role === 'user') { el.className = 'msg user'; el.innerHTML = tgt(m.t, lang); }
-    else if (m.role === 'teach') { el.className = 'msg fb mid'; el.innerHTML = `<b>מילה חדשה:</b> ${tgt(m.t, lang)} = ${esc(m.h)}`; }
+    else if (m.role === 'teach') { el.className = 'msg fb mid'; el.innerHTML = `<b>מילה חדשה:</b> ${tgt(m.t, lang)} = ${esc(m.h)}${prLine(pron(m.t, lang))}`; }
     else { el.className = `msg fb ${m.kind}`; el.textContent = m.text; if (m.kind !== 'mid') sfx(m.kind === 'ok'); }
     chat.appendChild(el);
     el.scrollIntoView({ behavior: 'smooth', block: 'end' });
