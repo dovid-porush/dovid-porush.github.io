@@ -1,6 +1,7 @@
 // קול: הקראה (SpeechSynthesis) וזיהוי דיבור (SpeechRecognition) – יכולות מובנות בדפדפן, ללא שירות בתשלום.
 import { store } from './store.js';
 import { LANGS } from './content.js';
+import { romanizeYi } from './yiddish.js';
 
 const synth = 'speechSynthesis' in window ? window.speechSynthesis : null;
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition || null;
@@ -25,7 +26,7 @@ export function voiceFor(bcp) {
 // האם אפשר להשמיע שפה מסוימת
 export function canSpeak(lang) {
   if (!synth) return false;
-  if (lang === 'yi') return !!store.state.profile.yiApprox && !!voiceFor('de-DE');
+  if (lang === 'yi') return store.state.profile.yiVoice !== false && (!voices.length || !!voiceFor('de-DE'));
   const bcp = LANGS[lang].tts;
   if (!voices.length) return true; // ברשימות שנטענות מאוחר (Chrome) – ננסה
   return !!voiceFor(bcp);
@@ -34,10 +35,12 @@ export const speechSupport = () => ({ synth: !!synth, recog: !!SR, voices: voice
 
 // המרה גסה של תעתיק לטיני של יידיש לכתיב גרמני, כדי שקול גרמני יקרא אותו בקירוב. ניסיוני בלבד.
 export function yiToGerman(p) {
-  let s = String(p || '').split('(')[0].split('/')[0].trim().toLowerCase();
+  let s = String(p || '').split('(')[0].split(' / ')[0].trim().toLowerCase();
   s = s.replace(/tsh/g, '§1').replace(/sh/g, '§2').replace(/kh/g, '§3').replace(/zh/g, '§4').replace(/ts/g, '§5')
-    .replace(/z/g, 's').replace(/v/g, 'w').replace(/\by/g, 'j').replace(/ay/g, 'ai').replace(/ey/g, 'ei').replace(/oy/g, 'eu')
-    .replace(/§1/g, 'tsch').replace(/§2/g, 'sch').replace(/§3/g, 'ch').replace(/§4/g, 'sch').replace(/§5/g, 'z');
+    .replace(/ay/g, '§6').replace(/ey/g, '§7').replace(/oy/g, '§8')
+    .replace(/z/g, 's').replace(/v/g, 'w').replace(/y/g, 'j')
+    .replace(/§1/g, 'tsch').replace(/§2/g, 'sch').replace(/§3/g, 'ch').replace(/§4/g, 'sch').replace(/§5/g, 'z')
+    .replace(/§6/g, 'ai').replace(/§7/g, 'ej').replace(/§8/g, 'eu');
   return s;
 }
 
@@ -48,10 +51,10 @@ export function speak(textOrItem, lang, { rate, btn, onend } = {}) {
   let text = typeof textOrItem === 'string' ? textOrItem : textOrItem.t;
   let bcp = LANGS[lang]?.tts;
   if (lang === 'yi') {
-    if (!store.state.profile.yiApprox) return false;
+    // אין קול יידיש בדפדפנים: קול גרמני קורא תעתיק לטיני (ההגייה החסידית של המילה, או תעתיק אוטומטי של המשפט)
+    if (store.state.profile.yiVoice === false) return false;
     const p = typeof textOrItem === 'string' ? null : textOrItem.p;
-    if (!p) return false;
-    text = yiToGerman(p); bcp = 'de-DE';
+    text = yiToGerman(p || romanizeYi(text)); bcp = 'de-DE';
   }
   text = text.replace(/\.\.\./g, ',').replace(/\s\/\s/g, ', ');
   try {

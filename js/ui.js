@@ -50,7 +50,11 @@ export const sample = (a, n) => shuffle(a).slice(0, n);
 export const pick = a => a[Math.floor(Math.random() * a.length)];
 
 // טקסט בשפת היעד עם כיוון נכון
-export const tgt = (text, lang) => `<span class="tgt" dir="${lang === 'yi' ? 'rtl' : 'ltr'}" lang="${lang}">${esc(text)}</span>`;
+import { store } from './store.js';
+import { pointYi } from './yiddish.js';
+// טקסט בשפת היעד לתצוגה: ביידיש מוסיפים ניקוד אם ההגדרה פעילה
+export const yx = (text, lang) => (lang === 'yi' && store.state.profile.yiNikud !== false ? pointYi(text) : text);
+export const tgt = (text, lang) => `<span class="tgt" dir="${lang === 'yi' ? 'rtl' : 'ltr'}" lang="${lang}">${esc(yx(text, lang))}</span>`;
 
 let toastT;
 export function toast(msg, ms = 2400) {
@@ -89,3 +93,20 @@ export function confetti() {
 }
 
 export const fmtMin = s => { const m = Math.round(s / 60); return m < 60 ? `${m} דק׳` : `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')} שע׳`; };
+
+// צליל קצר לתשובה נכונה / שגויה (Web Audio, בלי קבצים)
+let actx = null;
+export function sfx(ok) {
+  if (store.state.profile.sfx === false) return;
+  try {
+    actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+    if (actx.state === 'suspended') actx.resume();
+    const t = actx.currentTime, notes = ok ? [[660, 0], [990, 0.09]] : [[220, 0], [180, 0.12]];
+    for (const [f, d] of notes) {
+      const o = actx.createOscillator(), g = actx.createGain();
+      o.type = ok ? 'sine' : 'square'; o.frequency.value = f;
+      g.gain.setValueAtTime(0.0001, t + d); g.gain.exponentialRampToValueAtTime(ok ? 0.18 : 0.08, t + d + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + d + 0.16);
+      o.connect(g).connect(actx.destination); o.start(t + d); o.stop(t + d + 0.18);
+    }
+  } catch { }
+}

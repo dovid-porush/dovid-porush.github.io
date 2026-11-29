@@ -1,5 +1,5 @@
 import { LANGS, wordByKey } from '../content.js';
-import { icon, esc, tgt, shuffle, sample, confetti } from '../ui.js';
+import { icon, esc, tgt, shuffle, sample, confetti, sfx } from '../ui.js';
 import { S, LS, checkAchievements } from '../core.js';
 import { Player, gen } from '../exercises.js';
 import * as srs from '../srs.js';
@@ -58,7 +58,7 @@ export function gameView(app, id) {
   if (id === 'fill') return run(shuffle(P).map(w => gen.fill(w, P)).filter(Boolean).slice(0, 8), r => done(r, 4 + r.correct));
   if (id === 'ten') return run(hardest(lang).slice(0, 10).map((w, i) => (i % 2 ? gen.type(w) : null) || gen.mc_h2t(w, P)), r => done(r, 5 + r.correct));
   if (id === 'listen') {
-    if (!canSpeak(lang)) { app.innerHTML = `<div class="player"><div class="result-hero"><h1>אתגר האזנה לא זמין</h1><p class="muted">${lang === 'yi' ? 'אין קול יידיש בדפדפנים. אפשר להפעיל הקראה משוערת בהגדרות (קירוב בלבד).' : 'הדפדפן הזה לא מספק קול לשפה. נסה Safari באייפון או Chrome במחשב.'}</p></div><div class="player-actions"><a class="btn" href="#games">חזרה</a><a class="btn primary" href="#settings">להגדרות</a></div></div>`; return; }
+    if (!canSpeak(lang)) { app.innerHTML = `<div class="player"><div class="result-hero"><h1>אתגר האזנה לא זמין</h1><p class="muted">${lang === 'yi' ? 'לא נמצא במכשיר קול גרמני, שבעזרתו האתר מקריא יידיש בקירוב. בדוק בהגדרות.' : 'הדפדפן הזה לא מספק קול לשפה. נסה Safari באייפון או Chrome במחשב.'}</p></div><div class="player-actions"><a class="btn" href="#games">חזרה</a><a class="btn primary" href="#settings">להגדרות</a></div></div>`; return; }
     return run(sample(P, 8).map(w => gen.listen(w, P)), r => done(r, 4 + r.correct));
   }
   if (id === 'speak') return run(sample(P.filter(w => !w.t.includes('...')), 6).map(w => gen.speak(w, lang)), r => done(r, 4 + r.correct, canListen(lang) ? '' : `<span class="pill warn">${esc(listenReason(lang).split('.')[0])}</span>`));
@@ -80,7 +80,7 @@ function memory(app, lang, P, done) {
       moves++; app.querySelector('[data-m]').textContent = `מהלכים: ${moves}`;
       const [[b1, c1], [b2, c2]] = open;
       if (c1.w.key === c2.w.key) {
-        setTimeout(() => { b1.classList.add('done'); b2.classList.add('done'); open = []; srs.review(c1.w.key, 4); if (++found === ws.length) { const correct = Math.max(0, ws.length * 2 - moves) ; done({ score: Math.round(ws.length / moves * 100), correct: ws.length, total: moves, mistakes: [] }, 10 + Math.max(0, 12 - moves) , `<span class="pill">${moves} מהלכים · ${Math.round((Date.now() - t0) / 1000)} שניות</span>`); } }, 350);
+        sfx(true); setTimeout(() => { b1.classList.add('done'); b2.classList.add('done'); open = []; srs.review(c1.w.key, 4); if (++found === ws.length) { const correct = Math.max(0, ws.length * 2 - moves) ; done({ score: Math.round(ws.length / moves * 100), correct: ws.length, total: moves, mistakes: [] }, 10 + Math.max(0, 12 - moves) , `<span class="pill">${moves} מהלכים · ${Math.round((Date.now() - t0) / 1000)} שניות</span>`); } }, 350);
       } else setTimeout(() => { b1.classList.remove('up'); b2.classList.remove('up'); open = []; }, 900);
     }
   });
@@ -96,7 +96,7 @@ function race(app, lang, P, done) {
       <div class="options">${opts.map((o, i) => `<button class="opt" data-i="${i}">${flip ? tgt(o.t, lang) : esc(o.h)}</button>`).join('')}</div></div>`;
     app.querySelector('[data-x]').onclick = () => { clearInterval(timer); go('games'); };
     app.querySelectorAll('.opt').forEach(b => b.onclick = () => {
-      const ok = opts[+b.dataset.i] === w; recordAnswer(ok); srs.review(w.key, ok ? 4 : 1);
+      const ok = opts[+b.dataset.i] === w; recordAnswer(ok); sfx(ok); srs.review(w.key, ok ? 4 : 1);
       if (ok) right++; else { wrong++; mistakes.push({ w }); }
       b.classList.add(ok ? 'right' : 'wrong'); setTimeout(draw, ok ? 150 : 600);
     });

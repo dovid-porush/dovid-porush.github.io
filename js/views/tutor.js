@@ -1,5 +1,5 @@
 import { LANGS } from '../content.js';
-import { icon, esc, tgt, confetti } from '../ui.js';
+import { icon, esc, tgt, yx, confetti, sfx } from '../ui.js';
 import { S, LS, checkAchievements } from '../core.js';
 import { ScenarioTutor } from '../tutor-engine.js';
 import { speak, canSpeak, canListen, listen, listenReason, stopSpeaking, isIOS, isStandalone } from '../speech.js';
@@ -19,10 +19,10 @@ export function tutorView(app) {
       <div class="spread"><h3>רמת השיחה</h3><div class="seg">${[['beginner', 'מתחיל'], ['advanced', 'מתקדם']].map(([k, t]) => `<button class="${level() === k ? 'on' : ''}" data-lv="${k}">${t}</button>`).join('')}</div></div>
       <p class="muted small">${level() === 'beginner' ? 'מתחיל: דיבור איטי, תרגום לעברית מוצג, הצעות תשובה מוכנות.' : 'מתקדם: מהירות רגילה, התרגום מוסתר עד שמבקשים, בלי הצעות מוכנות.'}</p>
       <div class="row small">
-        <span class="pill ${ttsOk ? 'ok' : 'warn'}">${icon('sound')} הקראה: ${ttsOk ? 'זמינה' : lang === 'yi' ? 'לא זמינה ביידיש' : 'לא זמינה בדפדפן'}</span>
+        <span class="pill ${ttsOk ? 'ok' : 'warn'}">${icon('sound')} הקראה: ${ttsOk ? (lang === 'yi' ? 'משוערת' : 'זמינה') : 'לא זמינה בדפדפן'}</span>
         <span class="pill ${asrOk ? 'ok' : 'warn'}">${icon('mic')} זיהוי דיבור: ${asrOk ? 'זמין' : 'לא זמין – אפשר להקליד'}</span></div>
       ${!asrOk ? `<p class="muted small">${esc(listenReason(lang))}</p>` : ''}
-      ${lang === 'yi' && !ttsOk ? '<p class="muted small">אין קול יידיש בשום דפדפן. בהגדרות אפשר להפעיל "הקראה משוערת" (קול גרמני שקורא את התעתיק) – זה קירוב בלבד, ובשיחה המורה יציג את המשפטים בכתב.</p>' : ''}
+      ${lang === 'yi' ? `<p class="muted small">${ttsOk ? 'הקול ביידיש הוא קירוב: אין קול יידיש אמיתי באף דפדפן, ולכן קול גרמני קורא תעתיק של המשפט. ההגייה קרובה אבל לא מדויקת.' : 'כדי לשמוע יידיש צריך קול גרמני במכשיר (באייפון הוא קיים כברירת מחדל). אפשר לבדוק בהגדרות.'}</p>` : ''}
       ${isIOS && isStandalone && asrOk ? '<p class="muted small">באייפון, כשהאתר פתוח מהמסך הראשי, זיהוי הדיבור לפעמים לא עובד. אם זה קורה – פתח את האתר ב-Safari.</p>' : ''}
     </div>
     <div class="grid g2">${Lg.scenarios.map(sc => `<a class="card game-card" href="#talk-${lang}-${sc.id}"><span class="gi">${icon(done[sc.id] ? 'check' : 'tutor')}</span><div><h3>${esc(sc.title)}</h3><p class="muted small">${esc(sc.desc)} · ${sc.turns.length} שלבים${done[sc.id] ? ` · הושלם (${done[sc.id]}%)` : ''}</p></div></a>`).join('')}</div>
@@ -35,7 +35,7 @@ export function talkView(app, lang, scId) {
   if (!sc) return go('tutor');
   const lv = level(), beginner = lv === 'beginner', rate = beginner ? 0.75 : 0.95;
   const T = new ScenarioTutor(sc, lang, lv), dir = Lg.dir;
-  const ttsOk = canSpeak(lang) && lang !== 'yi', asrOk = canListen(lang);
+  const ttsOk = canSpeak(lang), asrOk = canListen(lang);
   app.innerHTML = `<div class="stack" style="max-width:720px;margin:0 auto">
     <div class="spread"><a class="back" href="#tutor">${icon('chev')} כל התרחישים</a><span class="pill acc">${beginner ? 'מתחיל' : 'מתקדם'}</span></div>
     <div><h2>${esc(sc.title)}</h2><p class="muted small">${esc(sc.desc)}</p></div>
@@ -63,14 +63,14 @@ export function talkView(app, lang, scId) {
       if (ttsOk) setTimeout(() => speak(m.t, lang, { rate }), 200);
     } else if (m.role === 'user') { el.className = 'msg user'; el.innerHTML = tgt(m.t, lang); }
     else if (m.role === 'teach') { el.className = 'msg fb mid'; el.innerHTML = `<b>מילה חדשה:</b> ${tgt(m.t, lang)} = ${esc(m.h)}`; }
-    else { el.className = `msg fb ${m.kind}`; el.textContent = m.text; }
+    else { el.className = `msg fb ${m.kind}`; el.textContent = m.text; if (m.kind !== 'mid') sfx(m.kind === 'ok'); }
     chat.appendChild(el);
     el.scrollIntoView({ behavior: 'smooth', block: 'end' });
   };
   const sug = () => {
     const box = app.querySelector('[data-sug]');
-    box.innerHTML = beginner && !T.done ? T.suggestions().map(s => `<button lang="${lang}" dir="${dir}">${esc(s)}</button>`).join('') : '';
-    box.querySelectorAll('button').forEach(b => b.onclick = () => { inp.value = b.textContent; inp.focus(); });
+    box.innerHTML = beginner && !T.done ? T.suggestions().map(s => `<button lang="${lang}" dir="${dir}" data-raw="${esc(s)}">${esc(yx(s, lang))}</button>`).join('') : '';
+    box.querySelectorAll('button').forEach(b => b.onclick = () => { inp.value = b.dataset.raw; inp.focus(); });
   };
   const finish = () => {
     const total = sc.turns.length, pct = Math.round(T.score.ok / total * 100);

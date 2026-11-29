@@ -200,8 +200,15 @@ input[type=range]{width:100%;accent-color:var(--accent)}
 .opt{min-height:56px;padding:12px 16px;border-radius:15px;border:2px solid var(--line);background:var(--card);font-size:18px;font-weight:500;text-align:start;box-shadow:0 2px 0 var(--line);transition:border-color .15s,background .15s}
 .opt:hover{border-color:color-mix(in srgb,var(--accent) 40%,var(--line))}
 .opt.sel{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 8%,var(--card))}
-.opt.right{border-color:var(--ok);background:var(--ok-bg)}
-.opt.wrong{border-color:var(--bad);background:var(--bad-bg)}
+.opt.right{border-color:var(--ok);background:var(--ok);color:#fff;box-shadow:0 2px 0 color-mix(in srgb,var(--ok) 60%,#000);animation:pop .25s ease-out}
+.opt.wrong{border-color:var(--bad);background:var(--bad);color:#fff;box-shadow:0 2px 0 color-mix(in srgb,var(--bad) 60%,#000);animation:shake .35s}
+.opt.right::after,.opt.wrong::after{float:inline-end;font-weight:800;margin-inline-start:8px}
+.opt.right::after{content:"✓"}.opt.wrong::after{content:"✗"}
+.match .opt.right::after,.match .opt.wrong::after{content:none}
+input.in-ok{border-color:var(--ok)!important;background:var(--ok-bg)}input.in-bad{border-color:var(--bad)!important;background:var(--bad-bg)}
+.tiles.answer.ok{border:2px solid var(--ok);background:var(--ok-bg)}.tiles.answer.bad{border:2px solid var(--bad);background:var(--bad-bg)}
+@keyframes pop{50%{transform:scale(1.03)}}
+@keyframes shake{20%,60%{transform:translateX(-6px)}40%,80%{transform:translateX(6px)}}
 .opt[disabled]{cursor:default}
 .match{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .match .opt{text-align:center;font-size:17px}

@@ -19,6 +19,8 @@ export default function settingsView(app) {
     <div class="card stack"><h2>תצוגה</h2>
       <div class="spread"><span>ערכת צבעים</span><div class="seg">${[['auto', 'אוטומטי'], ['light', 'בהיר'], ['dark', 'כהה']].map(([k, t]) => `<button class="${p.theme === k ? 'on' : ''}" data-theme="${k}">${t}</button>`).join('')}</div></div>
       <label class="switch"><span>הצגת תעתיק והגייה<br><span class="muted small">תעתיק בעברית לרוסית ולאנגלית, הגייה חסידית באותיות לטיניות ליידיש</span></span><input type="checkbox" data-pron ${p.showPron ? 'checked' : ''}></label>
+      <label class="switch"><span>ניקוד ביידיש<br><span class="muted small">ניקוד בסגנון YIVO (אַ, אָ, ײַ, פֿ) על הכתיב החסידי. מילים מלשון הקודש נשארות בלי ניקוד, כמו בדפוס.</span></span><input type="checkbox" data-nikud ${p.yiNikud !== false ? 'checked' : ''}></label>
+      <label class="switch"><span>צלילים בתשובה<br><span class="muted small">צליל קצר לתשובה נכונה ולתשובה שגויה</span></span><input type="checkbox" data-sfx ${p.sfx !== false ? 'checked' : ''}></label>
     </div>
     <div class="card stack"><h2>קול ודיבור</h2>
       <label class="field">מהירות הקראה: <span data-rv>${p.rate}</span><input type="range" min="0.5" max="1.2" step="0.05" value="${p.rate}" data-rate></label>
@@ -27,9 +29,9 @@ export default function settingsView(app) {
         <div class="kv"><span>קול רוסי</span><b>${v.ru ? esc(v.ru.name) : 'לא נמצא'}</b></div>
         <div class="kv"><span>קול אנגלי</span><b>${v.en ? esc(v.en.name) : 'לא נמצא'}</b></div>
         <div class="kv"><span>זיהוי דיבור (SpeechRecognition)</span><b>${sup.recog ? 'נתמך (רוסית ואנגלית)' : 'לא נתמך בדפדפן הזה'}</b></div>
-        <div class="kv"><span>יידיש</span><b>אין קול ואין זיהוי דיבור בדפדפנים</b></div></div>
-      <label class="switch"><span>הקראה משוערת ליידיש (ניסיוני)<br><span class="muted small">קול גרמני קורא את תעתיק ההגייה. זה קירוב בלבד ולא הגייה יידית אמיתית. ${v.de ? '' : 'לא נמצא קול גרמני במכשיר.'}</span></span><input type="checkbox" data-yi ${p.yiApprox ? 'checked' : ''} ${v.de ? '' : 'disabled'}></label>
-      ${p.yiApprox && v.de ? `<button class="btn sm" data-test="yi" style="align-self:flex-start">${icon('sound')} נסה: וואס מאכסטו?</button>` : ''}
+        <div class="kv"><span>יידיש</span><b>${v.de ? 'הקראה בקירוב (קול גרמני)' : 'אין קול זמין'} · אין זיהוי דיבור</b></div></div>
+      <label class="switch"><span>הקראה ביידיש (קירוב)<br><span class="muted small">אין קול יידיש אמיתי באף דפדפן, ולכן קול גרמני קורא את ההגייה. זה קרוב, אבל לא הגייה מדויקת. ${v.de ? '' : 'לא נמצא קול גרמני במכשיר.'}</span></span><input type="checkbox" data-yi ${p.yiVoice !== false ? 'checked' : ''} ${v.de ? '' : 'disabled'}></label>
+      ${p.yiVoice !== false && v.de ? `<button class="btn sm" data-test="yi" style="align-self:flex-start">${icon('sound')} נסה: וואָס מאַכסטו?</button>` : ''}
       ${isIOS ? `<p class="note small">באייפון: הקראה וזיהוי דיבור עובדים ב-Safari. לזיהוי דיבור צריך להפעיל את Siri ואת ההכתבה (הגדרות ← כללי ← מקלדת ← הפעל הכתבה), ולאשר גישה למיקרופון. ${isStandalone ? 'כשהאתר פתוח מהמסך הראשי, זיהוי הדיבור לפעמים לא עובד – במקרה כזה פתח ב-Safari.' : ''}</p>` : ''}
     </div>
     <div class="card stack"><h2>גיבוי ושחזור</h2>
@@ -54,7 +56,9 @@ export default function settingsView(app) {
   app.querySelectorAll('[data-theme]').forEach(b => b.onclick = () => { p.theme = b.dataset.theme; touch(); applyTheme(); settingsView(app); });
   $('[data-pron]').onchange = e => { p.showPron = e.target.checked; touch(); };
   $('[data-rate]').oninput = e => { p.rate = +e.target.value; $('[data-rv]').textContent = p.rate; touch(); };
-  $('[data-yi]').onchange = e => { p.yiApprox = e.target.checked; touch(); settingsView(app); };
+  $('[data-yi]').onchange = e => { p.yiVoice = e.target.checked; touch(); settingsView(app); };
+  $('[data-nikud]').onchange = e => { p.yiNikud = e.target.checked; touch(); };
+  $('[data-sfx]').onchange = e => { p.sfx = e.target.checked; touch(); };
   app.querySelectorAll('[data-test]').forEach(b => b.onclick = () => {
     const l = b.dataset.test;
     const ok = l === 'yi' ? speak({ t: 'וואס מאכסטו', p: 'vus makhstu' }, 'yi', { btn: b }) : speak(l === 'ru' ? 'Привет! Как дела?' : 'Hello! How are you today?', l, { btn: b });

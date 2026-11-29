@@ -1,5 +1,5 @@
 import { LANGS, unitOf, GLYPH } from '../content.js';
-import { icon, esc, tgt, shuffle, sample, confetti, toast } from '../ui.js';
+import { icon, esc, tgt, yx, sfx, shuffle, sample, confetti, toast } from '../ui.js';
 import { S, L, LS, unitProgress, isLessonDone, isUnitOpen, testPassed, nextLesson, completeLesson, completeTest, setLang } from '../core.js';
 import { Player, buildLesson, buildUnitTest, gen } from '../exercises.js';
 import { speak, canSpeak } from '../speech.js';
@@ -45,9 +45,9 @@ export function unitView(app, lang, id) {
     <div class="row">${u.lessons.map((_, i) => `<a class="btn ${isLessonDone(lang, u.id, i) ? '' : 'primary'} sm" href="#lesson-${lang}-${u.id}-${i}">שיעור ${i + 1}</a>`).join('')}<a class="btn sm" href="#test-${lang}-${u.id}">${icon('target')} מבחן יחידה</a></div>
     <div class="card"><div class="section-title" style="margin-top:0"><h2>מילים וביטויים (${u.words.length})</h2></div>
       ${u.words.map(w => `<div class="vocab-item">${canS ? `<button class="speak-btn" data-k="${w.key}" aria-label="השמע">${icon('sound')}</button>` : '<span></span>'}
-        <div>${tgt(w.t, lang)}${showP && w.p ? ` <span class="muted small">· <bdi>${esc(w.p)}</bdi></span>` : ''}<div class="muted small">${esc(w.h)}${w.n ? ' · ' + esc(w.n) : ''}</div>${w.e ? `<div class="small" style="margin-top:2px"><span class="tgt" dir="${Lg.dir}">${esc(w.e)}</span> <span class="muted">– ${esc(w.eh)}</span></div>` : ''}</div><span></span></div>`).join('')}
+        <div>${tgt(w.t, lang)}${showP && w.p ? ` <span class="muted small">· <bdi>${esc(w.p)}</bdi></span>` : ''}<div class="muted small">${esc(w.h)}${w.n ? ' · ' + esc(w.n) : ''}</div>${w.e ? `<div class="small" style="margin-top:2px"><span class="tgt" dir="${Lg.dir}">${esc(yx(w.e, lang))}</span> <span class="muted">– ${esc(w.eh)}</span></div>` : ''}</div><span></span></div>`).join('')}
     </div>
-    <div class="card"><h2>משפטים שימושיים</h2>${u.sentences.map(s => `<div class="vocab-item">${canS && lang !== 'yi' ? `<button class="speak-btn" data-s="${esc(s.t)}">${icon('sound')}</button>` : '<span></span>'}<div><span class="tgt" dir="${Lg.dir}" style="font-size:17px">${esc(s.t)}</span><div class="muted small">${esc(s.h)}</div></div><span></span></div>`).join('')}</div>
+    <div class="card"><h2>משפטים שימושיים</h2>${u.sentences.map(s => `<div class="vocab-item">${canS ? `<button class="speak-btn" data-s="${esc(s.t)}">${icon('sound')}</button>` : '<span></span>'}<div><span class="tgt" dir="${Lg.dir}" style="font-size:17px">${esc(yx(s.t, lang))}</span><div class="muted small">${esc(s.h)}</div></div><span></span></div>`).join('')}</div>
   </div>`;
   app.querySelectorAll('[data-k]').forEach(b => b.onclick = () => speak(u.words.find(w => w.key === b.dataset.k), lang, { btn: b }));
   app.querySelectorAll('[data-s]').forEach(b => b.onclick = () => speak(b.dataset.s, lang, { btn: b }));
@@ -119,7 +119,16 @@ function runPlacement(app, lang) {
       <div class="card word-card"><div class="big-word">${tgt(q.w.t, lang)}</div><div class="muted">מה הפירוש?</div></div>
       <div class="options">${q.opts.map((o, k) => `<button class="opt" data-k="${k}">${esc(o.h)}</button>`).join('')}<button class="opt" data-k="-1" style="color:var(--muted)">לא יודע</button></div></div>`;
     app.querySelector('[data-x]').onclick = () => go('learn');
-    app.querySelectorAll('[data-k]').forEach(b => b.onclick = () => { if (+b.dataset.k >= 0 && q.opts[+b.dataset.k] === q.w) right[q.u] = (right[q.u] || 0) + 1; i++; draw(); });
+    let done = false;
+    app.querySelectorAll('[data-k]').forEach(b => b.onclick = () => {
+      if (done) return; done = true;
+      const k = +b.dataset.k, ok = k >= 0 && q.opts[k] === q.w;
+      if (ok) right[q.u] = (right[q.u] || 0) + 1;
+      app.querySelectorAll('[data-k]').forEach(x => { x.disabled = true; if (+x.dataset.k >= 0 && q.opts[+x.dataset.k] === q.w) x.classList.add('right'); });
+      if (!ok && k >= 0) b.classList.add('wrong');
+      if (k >= 0) sfx(ok);
+      setTimeout(() => { i++; draw(); }, ok ? 550 : 1100);
+    });
   };
   const finish = () => {
     let start = 1;
@@ -138,7 +147,7 @@ function runPlacement(app, lang) {
 }
 
 export function alphabetView(app, lang) {
-  const Lg = LANGS[lang], canS = canSpeak(lang) && lang !== 'yi';
+  const Lg = LANGS[lang], canS = canSpeak(lang);
   app.innerHTML = `<div class="stack">${back('#learn', 'מסלול הלימוד')}
     <div class="page-head"><h1>${esc(Lg.alphabetTitle)}</h1><p class="muted">${esc(Lg.alphabetIntro)}</p></div>
     <div class="row"><button class="btn primary" data-quiz>${icon('target')} תרגול אותיות</button>${canS ? '<span class="muted small">לחץ על כרטיס כדי לשמוע מילה לדוגמה</span>' : ''}</div>
@@ -160,13 +169,13 @@ function alphaQuiz(app, lang) {
       <div class="options">${opts.map((o, k) => `<button class="opt" data-k="${k}">${esc(o[1])}</button>`).join('')}</div><div data-fb></div><div class="player-actions" data-a></div></div>`;
     app.querySelector('[data-x]').onclick = () => go(`alphabet-${lang}`);
     app.querySelectorAll('.opt').forEach(b => b.onclick = () => {
-      const good = opts[+b.dataset.k] === q; if (good) ok++;
+      const good = opts[+b.dataset.k] === q; if (good) ok++; sfx(good);
       app.querySelectorAll('.opt').forEach(x => { x.disabled = true; if (opts[+x.dataset.k] === q) x.classList.add('right'); });
       if (!good) b.classList.add('wrong');
       app.querySelector('[data-fb]').innerHTML = `<div class="feedback ${good ? 'ok' : 'bad'}"><h3>${good ? 'נכון!' : 'לא בדיוק'}</h3><div class="small">${esc(q[0])} = ${esc(q[1])}. דוגמה: <span class="tgt" dir="${Lg.dir}">${esc(q[2])}</span> – ${esc(q[3])}</div></div>`;
       app.querySelector('[data-a]').innerHTML = `<button class="btn ${good ? 'ok' : 'bad'} block">המשך</button>`;
       app.querySelector('[data-a] button').onclick = () => { i++; draw(); };
-      if (canSpeak(lang) && lang !== 'yi') speak(q[2], lang);
+      if (canSpeak(lang)) speak(q[2], lang);
     });
   };
   draw();

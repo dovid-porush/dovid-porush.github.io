@@ -1,5 +1,5 @@
 import { LANGS, wordByKey } from '../content.js';
-import { icon, esc, tgt, toast } from '../ui.js';
+import { icon, esc, tgt, yx, toast, sfx } from '../ui.js';
 import { S } from '../core.js';
 import * as srs from '../srs.js';
 import { speak, canSpeak } from '../speech.js';
@@ -42,7 +42,7 @@ export function vocabView(app) {
         ${canS ? `<button class="speak-btn" data-say aria-label="השמע">${icon('sound')}</button>` : '<span></span>'}
         <div><div>${tgt(w.t, lang)} ${srs.isHard(c) ? '<span class="pill bad">קשה</span>' : srs.isLearned(c) ? '<span class="pill ok">נלמדה</span>' : c?.flag === 'review' ? '<span class="pill warn">לחזרה</span>' : ''}</div>
           <div class="muted small">${esc(w.h)}${showP && w.p ? ' · <bdi>' + esc(w.p) + '</bdi>' : ''}</div>
-          ${w.e ? `<div class="small" style="margin-top:3px"><span class="tgt" dir="${Lg.dir}">${esc(w.e)}</span> <span class="muted">– ${esc(w.eh)}</span></div>` : ''}
+          ${w.e ? `<div class="small" style="margin-top:3px"><span class="tgt" dir="${Lg.dir}">${esc(yx(w.e, lang))}</span> <span class="muted">– ${esc(w.eh)}</span></div>` : ''}
           <div class="row" style="margin-top:8px;gap:6px">
             <button class="btn sm" data-a="known">${icon('check')} אני מכיר</button>
             <button class="btn sm" data-a="hard">עדיין מתקשה</button>
@@ -94,7 +94,7 @@ export function reviewView(app) {
         ${canSpeak(lang) ? `<button class="speak-btn" data-say>${icon('sound')}</button>` : ''}
         <div data-back hidden class="stack" style="align-items:center">
           ${showP && w.p ? `<div class="muted"><bdi>${esc(w.p)}</bdi></div>` : ''}<div style="font-size:22px;font-weight:600">${esc(w.h)}</div>
-          ${w.e ? `<div class="example"><div><span class="tgt" dir="${Lg.dir}">${esc(w.e)}</span><span class="muted small" style="display:block">${esc(w.eh)}</span></div></div>` : ''}</div>
+          ${w.e ? `<div class="example"><div><span class="tgt" dir="${Lg.dir}">${esc(yx(w.e, lang))}</span><span class="muted small" style="display:block">${esc(w.eh)}</span></div></div>` : ''}</div>
         <div data-tap class="muted small">הקש כדי לראות את התשובה</div></div>
       <div class="player-actions" data-a><button class="btn primary block" data-show>הצג תשובה</button></div></div>`;
     app.querySelector('[data-x]').onclick = () => go('vocab');
@@ -106,7 +106,7 @@ export function reviewView(app) {
         <button class="btn" data-q="3">קשה<small>בקושי</small></button>
         <button class="btn" data-q="4">טוב<small>זכרתי</small></button>
         <button class="btn ok" data-q="5">קל<small style="color:#fff">מיד</small></button></div>`;
-      app.querySelectorAll('[data-q]').forEach(b => b.onclick = () => { const q = +b.dataset.q; srs.review(w.key, q); recordAnswer(q >= 3); if (q >= 3) ok++; i++; draw(); });
+      app.querySelectorAll('[data-q]').forEach(b => b.onclick = () => { const q = +b.dataset.q; srs.review(w.key, q); recordAnswer(q >= 3); sfx(q >= 3); if (q >= 3) ok++; i++; draw(); });
     };
     app.querySelector('[data-flip]').onclick = show; app.querySelector('[data-show]').onclick = e => { e.stopPropagation(); show(); };
   };
