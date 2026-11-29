@@ -1,0 +1,80 @@
+import { LANGS, LANG_ORDER } from '../content.js';
+import { icon, esc, toast, confirmBox, modal } from '../ui.js';
+import { S } from '../core.js';
+import { save, store, exportData, importData, resetAll } from '../store.js';
+import { speak, voiceFor, speechSupport, canListen, listen, listenReason, isIOS, isStandalone } from '../speech.js';
+import { applyTheme, drawTop, route } from '../app.js';
+
+export default function settingsView(app) {
+  const p = S().profile, sup = speechSupport();
+  const v = { ru: voiceFor('ru-RU'), en: voiceFor('en-US'), de: voiceFor('de-DE') };
+  app.innerHTML = `<div class="stack" style="max-width:760px">
+    <div class="page-head"><h1>הגדרות</h1></div>
+    <div class="card stack"><h2>פרופיל</h2>
+      <label class="field">השם שלך<input type="text" data-name maxlength="30" value="${esc(p.name)}" placeholder="לברכה במסך הבית"></label>
+      <label class="field">יעד יומי (XP)<select data-goal>${[10, 20, 30, 50, 80].map(n => `<option value="${n}" ${p.dailyGoal === n ? 'selected' : ''}>${n} XP ביום ${n <= 10 ? '(קליל)' : n <= 30 ? '(רגיל)' : '(רציני)'}</option>`).join('')}</select></label>
+    </div>
+    <div class="card stack"><h2>תצוגה</h2>
+      <div class="spread"><span>ערכת צבעים</span><div class="seg">${[['auto', 'אוטומטי'], ['light', 'בהיר'], ['dark', 'כהה']].map(([k, t]) => `<button class="${p.theme === k ? 'on' : ''}" data-theme="${k}">${t}</button>`).join('')}</div></div>
+      <label class="switch"><span>הצגת תעתיק והגייה<br><span class="muted small">תעתיק בעברית לרוסית ולאנגלית, הגייה חסידית באותיות לטיניות ליידיש</span></span><input type="checkbox" data-pron ${p.showPron ? 'checked' : ''}></label>
+    </div>
+    <div class="card stack"><h2>קול ודיבור</h2>
+      <label class="field">מהירות הקראה: <span data-rv>${p.rate}</span><input type="range" min="0.5" max="1.2" step="0.05" value="${p.rate}" data-rate></label>
+      <div class="row"><button class="btn sm" data-test="ru">${icon('sound')} בדיקת קול רוסית</button><button class="btn sm" data-test="en">${icon('sound')} בדיקת קול אנגלית</button><button class="btn sm" data-mic>${icon('mic')} בדיקת מיקרופון</button></div>
+      <div class="small"><div class="kv"><span>הקראה (SpeechSynthesis)</span><b>${sup.synth ? 'נתמכת' : 'לא נתמכת'}</b></div>
+        <div class="kv"><span>קול רוסי</span><b>${v.ru ? esc(v.ru.name) : 'לא נמצא'}</b></div>
+        <div class="kv"><span>קול אנגלי</span><b>${v.en ? esc(v.en.name) : 'לא נמצא'}</b></div>
+        <div class="kv"><span>זיהוי דיבור (SpeechRecognition)</span><b>${sup.recog ? 'נתמך (רוסית ואנגלית)' : 'לא נתמך בדפדפן הזה'}</b></div>
+        <div class="kv"><span>יידיש</span><b>אין קול ואין זיהוי דיבור בדפדפנים</b></div></div>
+      <label class="switch"><span>הקראה משוערת ליידיש (ניסיוני)<br><span class="muted small">קול גרמני קורא את תעתיק ההגייה. זה קירוב בלבד ולא הגייה יידית אמיתית. ${v.de ? '' : 'לא נמצא קול גרמני במכשיר.'}</span></span><input type="checkbox" data-yi ${p.yiApprox ? 'checked' : ''} ${v.de ? '' : 'disabled'}></label>
+      ${p.yiApprox && v.de ? `<button class="btn sm" data-test="yi" style="align-self:flex-start">${icon('sound')} נסה: וואס מאכסטו?</button>` : ''}
+      ${isIOS ? `<p class="note small">באייפון: הקראה וזיהוי דיבור עובדים ב-Safari. לזיהוי דיבור צריך להפעיל את Siri ואת ההכתבה (הגדרות ← כללי ← מקלדת ← הפעל הכתבה), ולאשר גישה למיקרופון. ${isStandalone ? 'כשהאתר פתוח מהמסך הראשי, זיהוי הדיבור לפעמים לא עובד – במקרה כזה פתח ב-Safari.' : ''}</p>` : ''}
+    </div>
+    <div class="card stack"><h2>גיבוי ושחזור</h2>
+      <p class="muted small">ההתקדמות נשמרת רק בדפדפן הזה (${store.mode() === 'indexeddb' ? 'IndexedDB' : store.mode() === 'localstorage' ? 'localStorage' : 'זיכרון זמני'}). <b>אין סנכרון אוטומטי בין האייפון למחשב.</b> כדי להעביר התקדמות – הורד גיבוי במכשיר אחד וטען אותו במכשיר השני.</p>
+      <div class="row"><button class="btn primary" data-export>${icon('download')} הורד קובץ גיבוי</button><button class="btn" data-copy>העתק גיבוי</button>
+      <label class="btn">${icon('upload')} טען גיבוי<input type="file" accept=".json,application/json" data-import hidden></label><button class="btn" data-paste>הדבק גיבוי</button></div>
+    </div>
+    <div class="card stack"><h2>הוספה למסך הבית באייפון</h2>
+      <ol class="small" style="margin:0;padding-inline-start:20px;line-height:1.9"><li>פתח את האתר ב-<b>Safari</b>.</li><li>לחץ על כפתור השיתוף (ריבוע עם חץ למעלה).</li><li>בחר <b>"הוסף למסך הבית"</b> ואשר.</li></ol>
+      <p class="muted small">שים לב: לאפליקציה במסך הבית יש אחסון נפרד מ-Safari. אם כבר למדת ב-Safari, הורד גיבוי וטען אותו באפליקציה.</p>
+    </div>
+    <div class="card stack"><h2>אודות</h2>
+      <p class="small">LingoHeb – לימוד רוסית, אנגלית ויידיש חסידית דרך עברית. גרסה 1.0. ${LANG_ORDER.map(l => `${LANGS[l].name}: ${LANGS[l].units.length} יחידות, ${LANGS[l].allWords.length} מילים`).join(' · ')}.</p>
+      <p class="muted small">התוכן נכתב בקפידה, אבל כמו בכל חומר לימוד מומלץ לאמת פרטים עם דוברים ילידיים – במיוחד ביידיש, שבה יש הבדלי ניב בין קהילות.</p>
+      <button class="btn bad sm" data-reset style="align-self:flex-start">איפוס כל הנתונים</button>
+    </div></div>`;
+
+  const $ = s => app.querySelector(s);
+  $('[data-name]').onchange = e => { p.name = e.target.value.trim(); save(); };
+  $('[data-goal]').onchange = e => { p.dailyGoal = +e.target.value; save(); };
+  app.querySelectorAll('[data-theme]').forEach(b => b.onclick = () => { p.theme = b.dataset.theme; save(); applyTheme(); settingsView(app); });
+  $('[data-pron]').onchange = e => { p.showPron = e.target.checked; save(); };
+  $('[data-rate]').oninput = e => { p.rate = +e.target.value; $('[data-rv]').textContent = p.rate; save(); };
+  $('[data-yi]').onchange = e => { p.yiApprox = e.target.checked; save(); settingsView(app); };
+  app.querySelectorAll('[data-test]').forEach(b => b.onclick = () => {
+    const l = b.dataset.test;
+    const ok = l === 'yi' ? speak({ t: 'וואס מאכסטו', p: 'vus makhstu' }, 'yi', { btn: b }) : speak(l === 'ru' ? 'Привет! Как дела?' : 'Hello! How are you today?', l, { btn: b });
+    if (!ok) toast('אין קול זמין לשפה הזו בדפדפן');
+  });
+  $('[data-mic]').onclick = async () => {
+    if (!canListen('en')) return toast(listenReason('en'), 5000);
+    toast('דבר עכשיו באנגלית…');
+    try { const r = await listen('en'); toast('זוהה: ' + r.transcript, 4000); } catch (e) { toast(e.message, 5000); }
+  };
+  $('[data-export]').onclick = () => {
+    try {
+      const blob = new Blob([exportData()], { type: 'application/json' });
+      const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `lingoheb-backup-${new Date().toISOString().slice(0, 10)}.json`;
+      document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+      toast('קובץ הגיבוי ירד');
+    } catch { toast('ההורדה נכשלה – השתמש ב"העתק גיבוי"'); }
+  };
+  $('[data-copy]').onclick = async () => { try { await navigator.clipboard.writeText(exportData()); toast('הגיבוי הועתק. שמור אותו בפתקים או שלח לעצמך.'); } catch { toast('ההעתקה נכשלה'); } };
+  const doImport = async text => { try { await importData(text); applyTheme(); document.documentElement.dataset.lang = S().activeLang; toast('הגיבוי נטען בהצלחה'); route(); } catch (e) { toast('שגיאה: ' + e.message, 4000); } };
+  $('[data-import]').onchange = async e => { const f = e.target.files[0]; if (!f) return; if (await confirmBox('לטעון את הגיבוי? הנתונים הנוכחיים במכשיר יוחלפו.', 'טען גיבוי')) doImport(await f.text()); };
+  $('[data-paste]').onclick = () => modal(`<h2>הדבק גיבוי</h2><textarea rows="6" data-t placeholder="הדבק כאן את טקסט הגיבוי"></textarea><div class="row"><button class="btn primary" data-ok style="flex:1">טען</button><button class="btn" data-c style="flex:1">ביטול</button></div>`, {
+    onMount: (el, close) => { el.querySelector('[data-c]').onclick = close; el.querySelector('[data-ok]').onclick = () => { const t = el.querySelector('[data-t]').value; close(); doImport(t); }; }
+  });
+  $('[data-reset]').onclick = async () => { if (await confirmBox('למחוק את כל ההתקדמות במכשיר הזה? מומלץ להוריד גיבוי קודם.', 'מחק הכול', true)) { await resetAll(); applyTheme(); location.hash = 'home'; location.reload(); } };
+}
