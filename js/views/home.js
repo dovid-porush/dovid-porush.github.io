@@ -4,6 +4,8 @@ import { S, L, LS, langProgress, nextLesson, studiedCount, totalStudied, current
 import { dayRec, today } from '../store.js';
 import * as srs from '../srs.js';
 import { go } from '../app.js';
+import { cloudReady, user } from '../sync.js';
+import { accountModal } from './account.js';
 
 const greet = () => { const h = new Date().getHours(); return h < 5 ? 'לילה טוב' : h < 12 ? 'בוקר טוב' : h < 17 ? 'צהריים טובים' : h < 21 ? 'ערב טוב' : 'לילה טוב'; };
 export const nextHref = (lang, nx) => !nx ? `#learn` : nx.li === 'test' ? `#test-${lang}-${nx.unit.id}` : `#lesson-${lang}-${nx.unit.id}-${nx.li}`;
@@ -26,6 +28,7 @@ export default function home(app) {
     <div class="page-head"><h1>${greet()}${s.profile.name ? ', ' + esc(s.profile.name) : ''}</h1>
       <p class="muted">${currentStreak() ? `רצף של ${currentStreak()} ימים – שמור עליו היום.` : 'כמה דקות ביום עושות את ההבדל.'}</p></div>
 
+    ${cloudReady() && !user() ? `<div class="card row" style="justify-content:space-between;border-color:var(--accent)"><div class="row" style="flex-wrap:nowrap"><span class="gi" style="width:46px;height:46px;border-radius:14px;display:grid;place-items:center;background:color-mix(in srgb,var(--accent) 14%,transparent);color:var(--accent);flex:none">${icon('cloud')}</span><div><h3>שמור את ההתקדמות בענן</h3><p class="muted small">צור משתמש או התחבר – ותוכל ללמוד מהפלאפון ומהמחשב, והכול יישמר אוטומטית.</p></div></div><button class="btn primary" data-acc-home>יצירת משתמש / כניסה</button></div>` : ''}
     <div class="hero">
       <div class="card hero-main stack">
         <span class="hero-glyph" aria-hidden="true">${GLYPH[lang]}</span>
@@ -67,5 +70,6 @@ export default function home(app) {
       <a class="card game-card" href="#review"><span class="gi">${icon('brain')}</span><div><h3>חזרה חכמה</h3><p class="muted small">${due ? `${due} מילים מחכות לחזרה עכשיו` : 'המערכת תזכיר לך מתי לחזור על כל מילה'}</p></div></a>
     </div>
   </div>`;
+  const ah = app.querySelector('[data-acc-home]'); if (ah) ah.onclick = () => accountModal(() => home(app));
   app.querySelectorAll('[data-l]').forEach(a => a.onclick = e => { e.preventDefault(); setLang(a.dataset.l); go('learn'); });
 }
