@@ -1,4 +1,5 @@
 // טעינת תוכן ופירוק פורמט הטקסט של יחידות ותרחישים
+import { store } from './store.js';
 import ru from './data/ru.js';
 import en from './data/en.js';
 import yi from './data/yi.js';
@@ -14,8 +15,15 @@ export const GLYPH = { ru: 'Я', en: 'A', yi: 'א' };
 
 function parseWords(lang, unitId, text) {
   return text.trim().split('\n').map((line, idx) => {
-    const [t, p, h, e, eh, n] = line.split('|').map(x => (x || '').trim());
-    return { key: `${lang}|${unitId}|${idx}`, lang, unit: unitId, idx, t, p, h, e, eh, n };
+    const [t, p, h, e, eh, n, alt] = line.split('|').map(x => (x || '').trim());
+    const w = { key: `${lang}|${unitId}|${idx}`, lang, unit: unitId, idx, t, h, e, eh, n, alts: (alt || '').split(';').map(x => x.trim()).filter(Boolean) };
+    if (lang === 'yi') {
+      // שתי הגיות: חסידית-הונגרית, וסטנדרטית (חב"ד/ירושלים) בסוגריים
+      const m = (p || '').match(/^(.*?)\s*\((.*)\)\s*$/);
+      w.ph = m ? m[1] : p; w.ps = m ? m[2] : p;
+      Object.defineProperty(w, 'p', { get() { return store.state.profile.yiDialect === 'hasidic' ? this.ph : this.ps; }, enumerable: true });
+    } else w.p = p;
+    return w;
   }).filter(w => w.t && w.h);
 }
 function parseSentences(text) {

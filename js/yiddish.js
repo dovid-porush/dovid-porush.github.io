@@ -28,7 +28,7 @@ const POINT = `א=אַ אדער=אָדער אהיים=אַהײם אהער=אַה
 צוואנציג=צוואַנציג צוויי=צווײ צווייטע=צווײטע צווייטער=צווײטער צוזאמען=צוזאַמען צופרידן=צופֿרידן צייט=צײַט
 צייטונג=צײַטונג קאווע=קאַווע קאכט=קאָכט קאלט=קאַלט קאלטע=קאַלטע קאסט=קאָסט קאר=קאַר קארטאפל=קאַרטאָפֿל קיין=קײן
 קליין=קלײן קראון=קראַון קראם=קראָם קרעפלעך=קרעפּלעך רוסלאנד=רוסלאַנד שטאט=שטאָט שטיי=שטײ שיין=שײן שיינע=שײנע
-שיינעם=שײנעם שלאפט=שלאָפֿט שלאפן=שלאָפֿן שרייב=שרײַב שרייבן=שרײַבן וויליאמסבורג=וויליאַמסבורג אנטשולדיקט=אַנטשולדיקט`;
+שיינעם=שײנעם שלאפט=שלאָפֿט שלאפן=שלאָפֿן שרייב=שרײַב שרייבן=שרײַבן אויטא=אויטאָ וויליאמסבורג=וויליאַמסבורג אנטשולדיקט=אַנטשולדיקט`;
 
 const LK = `אהבת=ahaves אם=im ארץ=erets בחור=bokher בית=beys בני=bney בעזרת=bezras בר=bar ברוך=borekh ברכות=brokhes ברק=brak
 גמרא=gemore דירה=dire הבא=habo הבדלה=havdole הזמנים=hazmanim השם=hashem זמן=zman חב"ד=khabad חבר=khaver חברותא=khavruse
@@ -41,7 +41,7 @@ const LK = `אהבת=ahaves אם=im ארץ=erets בחור=bokher בית=beys ב�
 קידוש=kidesh קשיא=kashe קשיות=kashes ר'=reb ראש=rosh רבי=rebe רבי'ן=rebn רש"י=rashi שבטים=shvotim שבת=shabes שחרית=shakhres
 שידוך=shidekh שיחה=sikhe שיעור=shiur שכן=shokhn שלום=sholem שליח=shliekh שמואל=shmuel שמועס=shmues שעה=sho תוספות=toysfes
 תורה=toyre תירוץ=terets תפילין=tfilin יישר=yasher סך=sakh אוודאי=avade דוד=dovid יענקל=yankl מענדל=mendl איד=yid אידיש=yidish
-מילכיג=milkhik פליישיג=fleyshik הונגעריג=hungerik ביליג=bilik צוואנציג=tsvantsik דרייסיג=draysik פערציג=fertsik פופציג=fuftsik`;
+מאה=meye שערים=sheorim גאולה=geule פקקים=pkokim מילכיג=milkhik פליישיג=fleyshik הונגעריג=hungerik ביליג=bilik צוואנציג=tsvantsik דרייסיג=draysik פערציג=fertsik פופציג=fuftsik`;
 
 const parse = s => Object.fromEntries(s.split(/\s+/).filter(Boolean).map(p => { const i = p.indexOf('='); return [p.slice(0, i), p.slice(i + 1)]; }));
 const P = parse(POINT), R = parse(LK);

@@ -19,6 +19,7 @@ export default function settingsView(app) {
     <div class="card stack"><h2>תצוגה</h2>
       <div class="spread"><span>ערכת צבעים</span><div class="seg">${[['auto', 'אוטומטי'], ['light', 'בהיר'], ['dark', 'כהה']].map(([k, t]) => `<button class="${p.theme === k ? 'on' : ''}" data-theme="${k}">${t}</button>`).join('')}</div></div>
       <label class="switch"><span>הצגת תעתיק והגייה<br><span class="muted small">תעתיק בעברית לרוסית ולאנגלית, הגייה חסידית באותיות לטיניות ליידיש</span></span><input type="checkbox" data-pron ${p.showPron ? 'checked' : ''}></label>
+      <div class="spread"><span>הגייה ביידיש<br><span class="muted small">חב"ד וירושלים: gut, vos · חסידי הונגריה: git, vus</span></span><div class="seg">${[['std', 'חב"ד / ירושלים'], ['hasidic', 'חסידית-הונגרית']].map(([k, t]) => `<button class="${(p.yiDialect || 'std') === k ? 'on' : ''}" data-dia="${k}">${t}</button>`).join('')}</div></div>
       <label class="switch"><span>ניקוד ביידיש<br><span class="muted small">ניקוד בסגנון YIVO (אַ, אָ, ײַ, פֿ) על הכתיב החסידי. מילים מלשון הקודש נשארות בלי ניקוד, כמו בדפוס.</span></span><input type="checkbox" data-nikud ${p.yiNikud !== false ? 'checked' : ''}></label>
       <label class="switch"><span>צלילים בתשובה<br><span class="muted small">צליל קצר לתשובה נכונה ולתשובה שגויה</span></span><input type="checkbox" data-sfx ${p.sfx !== false ? 'checked' : ''}></label>
     </div>
@@ -57,11 +58,12 @@ export default function settingsView(app) {
   $('[data-pron]').onchange = e => { p.showPron = e.target.checked; touch(); };
   $('[data-rate]').oninput = e => { p.rate = +e.target.value; $('[data-rv]').textContent = p.rate; touch(); };
   $('[data-yi]').onchange = e => { p.yiVoice = e.target.checked; touch(); settingsView(app); };
+  app.querySelectorAll('[data-dia]').forEach(b => b.onclick = () => { p.yiDialect = b.dataset.dia; touch(); settingsView(app); });
   $('[data-nikud]').onchange = e => { p.yiNikud = e.target.checked; touch(); };
   $('[data-sfx]').onchange = e => { p.sfx = e.target.checked; touch(); };
   app.querySelectorAll('[data-test]').forEach(b => b.onclick = () => {
     const l = b.dataset.test;
-    const ok = l === 'yi' ? speak({ t: 'וואס מאכסטו', p: 'vus makhstu' }, 'yi', { btn: b }) : speak(l === 'ru' ? 'Привет! Как дела?' : 'Hello! How are you today?', l, { btn: b });
+    const ok = l === 'yi' ? speak({ t: 'וואס מאכסטו', p: p.yiDialect === 'hasidic' ? 'vus makhstu' : 'vos makhstu' }, 'yi', { btn: b }) : speak(l === 'ru' ? 'Привет! Как дела?' : 'Hello! How are you today?', l, { btn: b });
     if (!ok) toast('אין קול זמין לשפה הזו בדפדפן');
   });
   $('[data-mic]').onclick = async () => {

@@ -10,7 +10,7 @@ const langState = () => ({ started: false, placement: null, unlocked: 1, lessons
 export function freshState() {
   return {
     version: VERSION, created: Date.now(),
-    profile: { name: '', theme: 'auto', rate: 0.9, showPron: true, yiNikud: true, yiVoice: true, sfx: true, dailyGoal: 30, onboarded: false },
+    profile: { name: '', theme: 'auto', rate: 0.9, showPron: true, yiNikud: true, yiDialect: 'std', yiVoice: true, sfx: true, dailyGoal: 30, onboarded: false },
     activeLang: 'ru', xp: 0,
     streak: { count: 0, last: null, best: 0 },
     days: {}, // 'YYYY-MM-DD': {xp, secs, lessons, correct, wrong}

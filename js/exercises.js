@@ -159,6 +159,7 @@ export class Player {
     let s = `${tgt(w.t, this.lang)} = ${esc(w.h)}`;
     if (w.p && store.state.profile.showPron) s += ` <span class="muted">(<bdi>${esc(w.p)}</bdi>)</span>`;
     if (w.n) s += `<br>הערה: ${esc(w.n)}`;
+    if (w.alts?.length) s += `<br>אפשר גם: ${w.alts.map(a => tgt(a, this.lang)).join(' · ')}`;
     return s;
   }
 
@@ -171,6 +172,7 @@ export class Player {
       ${showP && w.p ? `<div class="pron"><bdi>${esc(w.p)}</bdi></div>` : ''}
       <div class="mean">${esc(w.h)}</div>
       ${w.n ? `<div class="note info small">הערה: ${esc(w.n)}</div>` : ''}
+      ${w.alts?.length ? `<div class="small muted">אפשר גם: ${w.alts.map(a => tgt(a, this.lang)).join(' · ')}</div>` : ''}
       ${w.e ? `<div class="example"><div style="flex:1"><span class="tgt" dir="${this.dir}">${esc(yx(w.e, this.lang))}</span><span class="muted small">${esc(w.eh)}</span></div><button class="speak-btn" data-say-ex ${canSpeak(this.lang) ? '' : 'disabled'} aria-label="השמע משפט">${icon('sound')}</button></div>` : ''}
     </div>`;
     this.bindSay(w);
@@ -252,6 +254,8 @@ export class Player {
     const check = () => {
       if (!inp.value.trim()) return;
       const j = judgeTyped(inp.value, w.t, this.lang); inp.disabled = true; inp.classList.add(j === 'wrong' ? 'in-bad' : 'in-ok');
+      const alt = j === 'wrong' && (w.alts || []).find(a => judgeTyped(inp.value, a, this.lang) !== 'wrong');
+      if (alt) { inp.classList.remove('in-bad'); inp.classList.add('in-ok'); return this.answer(ex, true, { q: 4, explain: `נכון! ${tgt(alt, this.lang)} היא תשובה טובה. בשיעור למדנו גם: ${this.wordExplain(w)}` }); }
       if (j === 'wrong') {
         const base = h => normalize(String(h).replace(/\(.*?\)/g, ''), 'he');
         const syn = LANGS[this.lang].allWords.find(x => x !== w && base(x.h) === base(w.h) && judgeTyped(inp.value, x.t, this.lang) !== 'wrong');
