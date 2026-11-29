@@ -19,7 +19,7 @@ function parseWords(lang, unitId, text) {
   }).filter(w => w.t && w.h);
 }
 function parseSentences(text) {
-  return (text || '').trim().split('\n').map(l => { const [t, h] = l.split('|').map(x => x.trim()); return { t, h }; }).filter(s => s.t && s.h);
+  return (text || '').trim().split('\n').map(l => { const [t, h, lit] = l.split('|').map(x => x.trim()); return { t, h, l: lit || '' }; }).filter(s => s.t && s.h);
 }
 
 export const LANGS = {};

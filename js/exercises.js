@@ -246,6 +246,11 @@ export class Player {
     const check = () => {
       if (!inp.value.trim()) return;
       const j = judgeTyped(inp.value, w.t, this.lang); inp.disabled = true; inp.classList.add(j === 'wrong' ? 'in-bad' : 'in-ok');
+      if (j === 'wrong') {
+        const base = h => normalize(String(h).replace(/\(.*?\)/g, ''), 'he');
+        const syn = LANGS[this.lang].allWords.find(x => x !== w && base(x.h) === base(w.h) && judgeTyped(inp.value, x.t, this.lang) !== 'wrong');
+        if (syn) { inp.classList.remove('in-bad'); inp.classList.add('in-ok'); return this.answer(ex, true, { q: 3, explain: `גם ${tgt(syn.t, this.lang)} פירושו «${esc(syn.h)}» – נכון! בשיעור הזה למדנו: ${tgt(w.t, this.lang)}${w.n ? ' (' + esc(w.n) + ')' : ''}` }); }
+      }
       if (j === 'close') this.answer(ex, true, { q: 3, explain: `כמעט מושלם! שים לב לכתיב המדויק: ${tgt(w.t, this.lang)}` });
       else this.answer(ex, j === 'exact', { right: tgt(w.t, this.lang), explain: j === 'exact' ? this.wordExplain(w) : `כתבת: ${tgt(inp.value, this.lang)}.<br>${this.wordExplain(w)}` });
     };
@@ -258,6 +263,7 @@ export class Player {
   r_build(ex) {
     const s = ex.s, chosen = [];
     this.body.innerHTML = `<div class="ex-prompt">תרגם: «${esc(s.h)}»</div>
+      ${s.l ? `<div class="note info small">מילולית: «${esc(s.l)}»</div>` : ''}
       <div class="tiles answer" data-ans dir="${this.dir}"></div>
       <div class="tiles" data-bank dir="${this.dir}">${ex.tiles.map((t, i) => `<button class="tile-w" data-i="${i}" lang="${this.lang}">${esc(yx(t, this.lang))}</button>`).join('')}</div>`;
     const ans = this.body.querySelector('[data-ans]'), bank = this.body.querySelector('[data-bank]');
@@ -269,10 +275,10 @@ export class Player {
         const said = chosen.map(i => ex.tiles[i]).join(' ');
         const ok = normalize(said, this.lang) === normalize(s.t, this.lang); ans.classList.add(ok ? 'ok' : 'bad');
         const miss = missingWords(said, s.t, this.lang);
-        this.answer(ex, ok, { right: tgt(s.t, this.lang), explain: ok ? `${tgt(s.t, this.lang)} – ${esc(s.h)}` : `בנית: ${tgt(said, this.lang)}.${miss.length ? ` חסר או לא במקום: ${miss.map(m => tgt(m, this.lang)).join(', ')}.` : ' סדר המילים שונה.'}` });
+        this.answer(ex, ok, { right: tgt(s.t, this.lang), explain: ok ? `${tgt(s.t, this.lang)} – ${esc(s.h)}${s.l ? ` (מילולית: ${esc(s.l)})` : ''}` : `בנית: ${tgt(said, this.lang)}.${miss.length ? ` חסר או לא במקום: ${miss.map(m => tgt(m, this.lang)).join(', ')}.` : ' סדר המילים שונה.'}` });
         if (canSpeak(this.lang)) speak(s.t, this.lang);
       };
-      a.querySelector('[data-skip]').onclick = () => this.answer(ex, false, { right: tgt(s.t, this.lang), explain: esc(s.h) });
+      a.querySelector('[data-skip]').onclick = () => this.answer(ex, false, { right: tgt(s.t, this.lang), explain: esc(s.h) + (s.l ? ` (מילולית: ${esc(s.l)})` : '') });
     });
   }
   r_sent(ex) {
@@ -285,7 +291,7 @@ export class Player {
       const o = ex.opts[+b.dataset.i], ok = o === s;
       this.body.querySelectorAll('.opt').forEach(x => { x.disabled = true; if (ex.opts[+x.dataset.i] === s) x.classList.add('right'); });
       if (!ok) b.classList.add('wrong');
-      this.answer(ex, ok, { right: esc(s.h), explain: ok ? '' : `התרגום שבחרת שייך למשפט ${tgt(o.t, this.lang)}.` });
+      this.answer(ex, ok, { right: esc(s.h), explain: ok ? (s.l ? `מילולית: ${esc(s.l)}` : '') : `התרגום שבחרת שייך למשפט ${tgt(o.t, this.lang)}.` });
     });
     this.setActions('');
   }

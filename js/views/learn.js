@@ -47,7 +47,7 @@ export function unitView(app, lang, id) {
       ${u.words.map(w => `<div class="vocab-item">${canS ? `<button class="speak-btn" data-k="${w.key}" aria-label="השמע">${icon('sound')}</button>` : '<span></span>'}
         <div>${tgt(w.t, lang)}${showP && w.p ? ` <span class="muted small">· <bdi>${esc(w.p)}</bdi></span>` : ''}<div class="muted small">${esc(w.h)}${w.n ? ' · ' + esc(w.n) : ''}</div>${w.e ? `<div class="small" style="margin-top:2px"><span class="tgt" dir="${Lg.dir}">${esc(yx(w.e, lang))}</span> <span class="muted">– ${esc(w.eh)}</span></div>` : ''}</div><span></span></div>`).join('')}
     </div>
-    <div class="card"><h2>משפטים שימושיים</h2>${u.sentences.map(s => `<div class="vocab-item">${canS ? `<button class="speak-btn" data-s="${esc(s.t)}">${icon('sound')}</button>` : '<span></span>'}<div><span class="tgt" dir="${Lg.dir}" style="font-size:17px">${esc(yx(s.t, lang))}</span><div class="muted small">${esc(s.h)}</div></div><span></span></div>`).join('')}</div>
+    <div class="card"><h2>משפטים שימושיים</h2>${u.sentences.map(s => `<div class="vocab-item">${canS ? `<button class="speak-btn" data-s="${esc(s.t)}">${icon('sound')}</button>` : '<span></span>'}<div><span class="tgt" dir="${Lg.dir}" style="font-size:17px">${esc(yx(s.t, lang))}</span><div class="muted small">${esc(s.h)}${s.l ? ` · <i>מילולית: ${esc(s.l)}</i>` : ''}</div></div><span></span></div>`).join('')}</div>
   </div>`;
   app.querySelectorAll('[data-k]').forEach(b => b.onclick = () => speak(u.words.find(w => w.key === b.dataset.k), lang, { btn: b }));
   app.querySelectorAll('[data-s]').forEach(b => b.onclick = () => speak(b.dataset.s, lang, { btn: b }));

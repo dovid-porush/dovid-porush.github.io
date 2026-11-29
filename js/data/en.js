@@ -48,12 +48,12 @@ not bad | נוֹט בֶּד | לא רע | Not bad, thanks. | לא רע, תודה
 welcome | וֶלְקַם | ברוך הבא | Welcome to New York! | ברוך הבא לניו יורק!
 friend | פְרֶנְד | חבר | This is my friend, Ben. | זה החבר שלי, בן.`,
       sentences: `Hi, my name is David. | היי, קוראים לי דוד.
-Nice to meet you! | נעים להכיר!
+Nice to meet you! | נעים להכיר! | נחמד לפגוש אותך!
 Where are you from? | מאיפה אתה?
 I'm from Israel. | אני מישראל.
 How are you? — I'm fine, thanks. | מה שלומך? — אני בסדר, תודה.
 Excuse me, do you speak Hebrew? | סליחה, אתה מדבר עברית?
-See you later! | נתראה אחר כך!
+See you later! | נתראה אחר כך! | (אני) רואה אותך אחר כך!
 This is my friend. | זה החבר שלי.`
     },
     {
@@ -87,10 +87,10 @@ phone number | פוֹן נַאמְבֶּר | מספר טלפון | What's your p
 dollar | דוֹלֶר | דולר | It's ten dollars. | זה עשרה דולר.
 first | פֶרְסְט | ראשון | My first time here. | הפעם הראשונה שלי כאן.
 second | סֶקֶנְד | שני | The second floor. | הקומה השנייה.`,
-      sentences: `How much is this? | כמה זה עולה?
+      sentences: `How much is this? | כמה זה עולה? | כמה זה?
 It's twenty dollars. | זה עשרים דולר.
-How old are you? | בן כמה אתה?
-I'm thirty years old. | אני בן שלושים.
+How old are you? | בן כמה אתה? | כמה זקן אתה?
+I'm thirty years old. | אני בן שלושים. | אני בן שלושים שנה.
 What's your phone number? | מה מספר הטלפון שלך?
 I have two brothers. | יש לי שני אחים.
 It's my first time in New York. | זו הפעם הראשונה שלי בניו יורק.`
@@ -129,7 +129,7 @@ old | אוֹלְד | זקן, ישן | An old man. | איש זקן.`,
       sentences: `Do you have kids? | יש לך ילדים?
 I have two sons and a daughter. | יש לי שני בנים ובת.
 My parents live in Brooklyn. | ההורים שלי גרים בברוקלין.
-Are you married? — Yes, I am. | אתה נשוי? — כן.
+Are you married? — Yes, I am. | אתה נשוי? — כן. | אתה נשוי? — כן, אני (נשוי).
 This is my wife. | זאת אשתי.
 She doesn't have a brother. | אין לה אח.`
     },
@@ -166,11 +166,11 @@ to go | טוּ גוֹאוּ | לקחת (טייק אווי) | For here or to go? 
 tip | טִיפּ | טיפ | Is the tip included? | הטיפ כלול?`,
       sentences: `A table for two, please. | שולחן לשניים, בבקשה.
 Can I see the menu? | אפשר לראות את התפריט?
-I'd like a coffee with milk. | הייתי רוצה קפה עם חלב.
+I'd like a coffee with milk. | הייתי רוצה קפה עם חלב. | הייתי רוצה קפה עם חלב.
 Is this restaurant kosher? | המסעדה הזאת כשרה?
 This is delicious! | זה טעים!
-Can we have the check, please? | אפשר את החשבון, בבקשה?
-For here or to go? — To go. | לשבת כאן או לקחת? — לקחת.`
+Can we have the check, please? | אפשר את החשבון, בבקשה? | אנחנו יכולים לקבל את החשבון, בבקשה?
+For here or to go? — To go. | לשבת כאן או לקחת? — לקחת. | בשביל כאן או ללכת? — ללכת.`
     },
     {
       id: 5, title: 'הבית והיום-יום', level: 'A1', desc: 'חדרים, חפצים ושגרת בוקר',
@@ -242,12 +242,12 @@ busy | בִּיזִי | עסוק | Are you busy? | אתה עסוק?
 free | פְרִי | פנוי; חינם | Are you free tomorrow? | אתה פנוי מחר?
 meeting | מִיטִינְג | פגישה | I have a meeting at ten. | יש לי פגישה בעשר.`,
       sentences: `What time is it? | מה השעה?
-It's half past five. | השעה חמש וחצי.
+It's half past five. | השעה חמש וחצי. | זה חצי אחרי חמש.
 Are you free tomorrow? | אתה פנוי מחר?
 Let's meet on Sunday at ten. | בוא ניפגש ביום ראשון בעשר.
 I'm busy now, call me later. | אני עסוק עכשיו, תתקשר אחר כך.
 See you next week! | נתראה בשבוע הבא!
-Sorry I'm late. | סליחה שאיחרתי.`
+Sorry I'm late. | סליחה שאיחרתי. | סליחה, אני מאחר.`
     },
     {
       id: 7, title: 'תיאורים ורגשות', level: 'A1–A2', desc: 'צבעים, תארים ואיך אני מרגיש',
@@ -357,13 +357,13 @@ take me to | טֵייק מִי טוּ | קח אותי ל... | Take me to this ad
 address | אַדְרֶס | כתובת | What's the address? | מה הכתובת?
 stop here | סְטוֹפּ הִיר | עצור כאן | You can stop here. | אפשר לעצור כאן.
 trip | טְרִיפּ | טיול, נסיעה | Have a nice trip! | נסיעה טובה!`,
-      sentences: `Where do I check in? | איפה עושים צ׳ק אין?
+      sentences: `Where do I check in? | איפה עושים צ׳ק אין? | איפה אני עושה צ׳ק אין?
 My flight is delayed. | הטיסה שלי מתעכבת.
 Take me to this address, please. | קח אותי לכתובת הזאת, בבקשה.
 Excuse me, how do I get to the train station? | סליחה, איך מגיעים לתחנת הרכבת?
 Go straight and turn left. | לך ישר ופנה שמאלה.
 I have a reservation for two nights. | יש לי הזמנה לשני לילות.
-I'm lost. Can you help me? | הלכתי לאיבוד. אתה יכול לעזור לי?`
+I'm lost. Can you help me? | הלכתי לאיבוד. אתה יכול לעזור לי? | אני אבוד. אתה יכול לעזור לי?`
     },
     {
       id: 10, title: 'קניות ועבודה', level: 'A2', desc: 'בחנות, מידות, תשלום ושיחה על עבודה',
@@ -400,7 +400,7 @@ deal | דִיל | עסקה; סגרנו | It's a deal! | סגרנו! / עשינו
 Do you have this in a larger size? | יש לכם את זה במידה גדולה יותר?
 Can I pay by credit card? | אפשר לשלם בכרטיס אשראי?
 I'm just looking, thanks. | אני רק מסתכל, תודה.
-What do you do? — I'm a teacher. | במה אתה עוסק? — אני מורה.
+What do you do? — I'm a teacher. | במה אתה עוסק? — אני מורה. | מה אתה עושה? — אני מורה.
 Tomorrow is my day off. | מחר יום החופש שלי.
 It's perfect, I'll take it. | זה מושלם, אני אקח את זה.`
     }
