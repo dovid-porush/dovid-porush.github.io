@@ -15,7 +15,7 @@ export function learnView(app) {
     <div class="page-head"><h1>${Lg.name}</h1><p class="muted">${esc(Lg.tagline)} · ${Lg.units.length} יחידות · ${Lg.allWords.length} מילים וביטויים</p></div>
     ${Lg.dialectNote ? `<div class="note info small">${esc(Lg.dialectNote)}</div>` : ''}
     <div class="grid g3">
-      ${lang === 'ru' && !alphaDone(lang) ? `<a class="card game-card" href="#alphabet-ru" style="outline:2.5px solid var(--accent)"><span class="gi" style="font-weight:800;font-size:22px">Я</span><div><h3>שלב 0: האלפבית</h3><p class="muted small">מתחילים כאן – לומדים לקרוא את האותיות</p></div></a>` : ''}
+      ${!alphaDone(lang) && !ls.skipAlpha ? `<a class="card game-card" href="#alphabet-${lang}" style="outline:2.5px solid var(--accent)"><span class="gi" style="font-weight:800;font-size:22px">${GLYPH[lang]}</span><div><h3>שלב 0: ${esc(Lg.alphabetTitle)}</h3><p class="muted small">מתחילים כאן – לומדים לקרוא את האותיות</p></div></a>` : ''}
       <a class="card game-card" href="${nextHref(lang, nx)}"><span class="gi">${icon('play')}</span><div><h3>${ls.started ? 'המשך מאיפה שעצרת' : 'התחל מאפס'}</h3><p class="muted small">${nx ? (nx.li === 'test' ? 'מבחן יחידה ' + nx.unit.id : `יחידה ${nx.unit.id}, שיעור ${nx.li + 1}`) : 'סיימת את כל היחידות!'}</p></div></a>
       <a class="card game-card" href="#alphabet-${lang}"><span class="gi" style="font-weight:800;font-size:22px">${GLYPH[lang]}</span><div><h3>${esc(Lg.alphabetTitle)}</h3><p class="muted small">${Lg.alphabet.length} אותיות וצלילים + תרגול</p></div></a>
       <a class="card game-card" href="#placement-${lang}"><span class="gi">${icon('target')}</span><div><h3>מבחן רמה</h3><p class="muted small">${ls.placement != null ? `עשית: התחלה מיחידה ${ls.placement}` : 'יודע כבר משהו? נבדוק מאיפה להתחיל'}</p></div></a>
@@ -70,10 +70,11 @@ export function lessonView(app, lang, uid, li) {
   if (!u || !u.lessons[li]) return go('learn');
   if (!isUnitOpen(lang, u.id)) { toast('היחידה עדיין נעולה'); return go('learn'); }
   const key = `lesson-${lang}-${u.id}-${li}`;
-  if (lang === 'ru' && u.id === 1 && li === 0 && !alphaDone(lang) && !LS(lang).skipAlpha && !savedSession(key)) {
-    app.innerHTML = `<div class="player"><div class="result-hero"><span class="gi" style="width:80px;height:80px;border-radius:24px;display:grid;place-items:center;background:color-mix(in srgb,var(--accent) 14%,transparent);color:var(--accent);font-size:40px;font-weight:800">Я</span>
-      <h1>כדאי להתחיל באותיות</h1><p class="muted">ברוסית כותבים באלפבית קירילי. בכמה חלקים קצרים תלמד לזהות את האותיות ולקרוא מילים. בשיעורים יופיע תמיד גם תעתיק בעברית.</p></div>
-      <div class="player-actions"><button class="btn" data-skip>דלג – ישר לשיעור</button><a class="btn primary" href="#alphabet-ru">ללמוד את האותיות</a></div></div>`;
+  if (u.id === 1 && li === 0 && !alphaDone(lang) && !LS(lang).skipAlpha && !savedSession(key)) {
+    const why = { ru: 'ברוסית כותבים באלפבית קירילי. בכמה חלקים קצרים תלמד לזהות את האותיות ולקרוא מילים.', en: 'גם אם אתה מכיר חלק מהאותיות – באנגלית הכתיב לא תמיד כמו ההגייה. בכמה חלקים קצרים תלמד את האותיות והצלילים.', yi: 'יידיש כתובה באותיות עבריות, אבל חלקן נקראות אחרת (ע = אֶ, וו = ו, יי = ey). חלק קצר אחד או שניים.' }[lang];
+    app.innerHTML = `<div class="player"><div class="result-hero"><span class="gi" style="width:80px;height:80px;border-radius:24px;display:grid;place-items:center;background:color-mix(in srgb,var(--accent) 14%,transparent);color:var(--accent);font-size:40px;font-weight:800">${GLYPH[lang]}</span>
+      <h1>כדאי להתחיל באותיות</h1><p class="muted">${why} בשיעורים יופיע תמיד גם תעתיק.</p></div>
+      <div class="player-actions"><button class="btn" data-skip>דלג – ישר לשיעור</button><a class="btn primary" href="#alphabet-${lang}">ללמוד את האותיות</a></div></div>`;
     app.querySelector('[data-skip]').onclick = () => { LS(lang).skipAlpha = true; save(); lessonView(app, lang, uid, li); };
     return;
   }
@@ -163,20 +164,20 @@ function runPlacement(app, lang) {
 const PART = 7;
 export const alphaParts = lang => { const a = LANGS[lang].alphabet, out = []; for (let i = 0; i < a.length; i += PART) out.push(a.slice(i, i + PART)); if (out.length > 1 && out[out.length - 1].length < 4) out[out.length - 2].push(...out.pop()); return out; };
 export const alphaDone = lang => (LS(lang).alphabet || 0) >= 70 || alphaParts(lang).every((_, g) => (LS(lang).alphaParts || {})[g] >= 60);
-const readHelp = (word, lang) => pron(word, lang) || '';
+const readHelp = (a, lang) => (a[4] || pron(a[2], lang) || '');
 
 export function alphabetView(app, lang) {
   const Lg = LANGS[lang], parts = alphaParts(lang), done = LS(lang).alphaParts || {};
   const nextG = parts.findIndex((_, g) => !(done[g] >= 60));
   app.innerHTML = `<div class="stack">${back('#learn', 'מסלול הלימוד')}
     <div class="page-head"><h1>${esc(Lg.alphabetTitle)}</h1><p class="muted">${esc(Lg.alphabetIntro)}</p></div>
-    ${lang === 'ru' ? '<div class="note info small">כל חלק מלמד כמה אותיות: רואים את האות, שומעים מילה לדוגמה ומתרגלים. אחרי כל החלקים תוכל לקרוא מילים ברוסית – ובשיעורים יופיע תמיד גם תעתיק בעברית.</div>' : ''}
+    <div class="note info small">כל חלק מלמד כמה אותיות: רואים את האות, שומעים מילה לדוגמה (בלחיצה על הרמקול) ומתרגלים. ${lang === 'yi' ? 'ביידיש האותיות עבריות – כאן לומדים את מה שנקרא אחרת מבעברית.' : 'בשיעורים יופיע תמיד גם תעתיק בעברית.'}</div>
     <div class="stack">${parts.map((pt, g) => `<a class="card game-card" href="#" data-g="${g}" style="${g === nextG ? 'outline:2.5px solid var(--accent)' : ''}">
       <span class="gi" style="font-weight:800">${done[g] >= 60 ? icon('check') : g + 1}</span>
       <div style="flex:1"><h3>חלק ${g + 1}: <span dir="${Lg.dir}">${pt.map(a => esc(a[0].split(' ')[0])).join(' ')}</span></h3><p class="muted small">${pt.length} אותיות${done[g] != null ? ` · ציון ${done[g]}%` : g === nextG ? ' · הבא בתור' : ''}</p></div></a>`).join('')}</div>
     <div class="row"><button class="btn" data-quiz>${icon('target')} מבחן על כל האותיות</button></div>
     <h2>כל האותיות</h2>
-    <div class="letters">${Lg.alphabet.map((a, i) => `<button class="letter" data-i="${i}"><span class="L" dir="${Lg.dir}">${esc(a[0])}</span><span class="small"><b>${esc(a[1])}</b></span><span class="small muted"><span class="tgt" dir="${Lg.dir}">${esc(a[2])}</span>${readHelp(a[2], lang) ? ` (${esc(readHelp(a[2], lang))})` : ''} – ${esc(a[3])}</span></button>`).join('')}</div></div>`;
+    <div class="letters">${Lg.alphabet.map((a, i) => `<button class="letter" data-i="${i}"><span class="L" dir="${Lg.dir}">${esc(a[0])}</span><span class="small"><b>${esc(a[1])}</b></span><span class="small muted"><span class="tgt" dir="${Lg.dir}">${esc(a[2])}</span>${readHelp(a, lang) ? ` (${esc(readHelp(a, lang))})` : ''} – ${esc(a[3])}</span></button>`).join('')}</div></div>`;
   app.querySelectorAll('.letter').forEach(b => b.onclick = () => canSpeak(lang) && speak(Lg.alphabet[+b.dataset.i][2], lang));
   app.querySelectorAll('[data-g]').forEach(a => a.onclick = e => { e.preventDefault(); alphaPart(app, lang, +a.dataset.g); });
   app.querySelector('[data-quiz]').onclick = () => alphaQuiz(app, lang);
@@ -188,14 +189,14 @@ function alphaPart(app, lang, g) {
   pt.forEach(a => steps.push({ k: 'intro', a }));
   shuffle(pt).forEach(a => steps.push({ k: 'sound', a, opts: shuffle([a, ...sample(all.filter(x => x !== a && x[1] !== a[1]), 3)]) }));
   shuffle(pt).forEach(a => steps.push({ k: 'letter', a, opts: shuffle([a, ...sample(all.filter(x => x !== a), 3)]) }));
-  if (lang === 'ru') shuffle(pt).slice(0, 3).forEach(a => steps.push({ k: 'read', a, opts: shuffle([a, ...sample(all.filter(x => x !== a && x[2] !== a[2]), 3)]) }));
+  shuffle(pt).slice(0, 3).forEach(a => steps.push({ k: 'read', a, opts: shuffle([a, ...sample(all.filter(x => x !== a && x[2] !== a[2]), 3)]) }));
   let i = 0, ok = 0, total = steps.filter(s => s.k !== 'intro').length;
   const draw = () => {
     if (i >= steps.length) {
       const score = Math.round(ok / total * 100), ls = LS(lang); ls.alphaParts = ls.alphaParts || {}; ls.alphaParts[g] = Math.max(score, ls.alphaParts[g] || 0); ls.started = true;
       addXP(5 + ok); save();
       const more = g + 1 < alphaParts(lang).length;
-      return resultScreen(app, { title: `חלק ${g + 1} באלפבית הושלם`, score, correct: ok, total, xp: 5 + ok, lang, again: null, next: more ? `#alphabet-${lang}` : (lang === 'ru' ? `#lesson-${lang}-1-0` : '#learn'), nextLabel: more ? 'לחלק הבא' : 'לשיעור הראשון' });
+      return resultScreen(app, { title: `חלק ${g + 1} באלפבית הושלם`, score, correct: ok, total, xp: 5 + ok, lang, again: null, next: more ? `#alphabet-${lang}` : `#lesson-${lang}-1-0`, nextLabel: more ? 'לחלק הבא' : 'לשיעור הראשון' });
     }
     const st = steps[i], a = st.a;
     const top = `<div class="player-top"><button class="icon-btn" data-x>${icon('x')}</button><div class="bar"><i style="width:${i / steps.length * 100}%"></i></div></div>`;
@@ -203,21 +204,22 @@ function alphaPart(app, lang, g) {
       app.innerHTML = `<div class="player">${top}<div class="ex-kind">אות חדשה</div>
         <div class="card word-card"><div class="big-word" style="font-size:64px" dir="${Lg.dir}">${esc(a[0])}</div>
           <div class="mean">נשמעת כמו: ${esc(a[1])}</div>
-          <div class="example"><div style="flex:1"><span class="tgt" dir="${Lg.dir}" style="font-size:20px">${esc(a[2])}</span>${prLine(readHelp(a[2], lang))}<span class="muted small">${esc(a[3])}</span></div>${canS ? `<button class="speak-btn" data-say>${icon('sound')}</button>` : ''}</div></div>
+          <div class="example"><div style="flex:1"><span class="tgt" dir="${Lg.dir}" style="font-size:20px">${esc(a[2])}</span>${prLine(readHelp(a, lang))}<span class="muted small">${esc(a[3])}</span></div>${canS ? `<button class="speak-btn" data-say>${icon('sound')}</button>` : ''}</div></div>
         <div class="player-actions"><button class="btn primary block" data-n>הבנתי, המשך</button></div></div>`;
       const sb = app.querySelector('[data-say]'); if (sb) sb.onclick = () => speak(a[2], lang, { btn: sb });
       app.querySelector('[data-n]').onclick = () => { i++; draw(); };
     } else {
       const q = st.k === 'sound' ? { p: `<div class="big-word" style="font-size:56px" dir="${Lg.dir}">${esc(a[0])}</div><div class="muted">איך נשמעת האות?</div>`, o: x => esc(x[1]) }
         : st.k === 'letter' ? { p: `<div class="mean">איזו אות נשמעת כמו: ${esc(a[1])}?</div>`, o: x => `<span dir="${Lg.dir}" style="font-size:24px">${esc(x[0])}</span>` }
-        : { p: `<div class="big-word" dir="${Lg.dir}">${esc(a[2])}</div><div class="muted">איך קוראים את המילה?</div>`, o: x => esc(readHelp(x[2], lang)) };
+        : lang === 'yi' ? { p: `<div class="big-word" dir="rtl">${esc(yx(a[2], lang))}</div><div class="muted">מה פירוש המילה?</div>`, o: x => esc(x[3]) }
+        : { p: `<div class="big-word" dir="${Lg.dir}">${esc(a[2])}</div><div class="muted">איך קוראים את המילה?</div>`, o: x => esc(readHelp(x, lang)) };
       app.innerHTML = `<div class="player">${top}<div class="ex-kind">${st.k === 'read' ? 'תרגול קריאה' : 'תרגול אותיות'}</div>
         <div class="card word-card">${q.p}</div><div class="options">${st.opts.map((x, k) => `<button class="opt" data-k="${k}">${q.o(x)}</button>`).join('')}</div><div data-fb></div><div class="player-actions" data-a></div></div>`;
       app.querySelectorAll('.opt').forEach(b => b.onclick = () => {
         const good = st.opts[+b.dataset.k] === a; if (good) ok++; sfx(good);
         app.querySelectorAll('.opt').forEach(x => { x.disabled = true; if (st.opts[+x.dataset.k] === a) x.classList.add('right'); });
         if (!good) b.classList.add('wrong');
-        app.querySelector('[data-fb]').innerHTML = `<div class="feedback ${good ? 'ok' : 'bad'}"><h3>${good ? 'נכון!' : 'לא בדיוק'}</h3><div class="small"><span dir="${Lg.dir}">${esc(a[0])}</span> = ${esc(a[1])}. דוגמה: <span class="tgt" dir="${Lg.dir}">${esc(a[2])}</span>${readHelp(a[2], lang) ? ` (${esc(readHelp(a[2], lang))})` : ''} – ${esc(a[3])}</div></div>`;
+        app.querySelector('[data-fb]').innerHTML = `<div class="feedback ${good ? 'ok' : 'bad'}"><h3>${good ? 'נכון!' : 'לא בדיוק'}</h3><div class="small"><span dir="${Lg.dir}">${esc(a[0])}</span> = ${esc(a[1])}. דוגמה: <span class="tgt" dir="${Lg.dir}">${esc(a[2])}</span>${readHelp(a, lang) ? ` (${esc(readHelp(a, lang))})` : ''} – ${esc(a[3])}</div></div>`;
         app.querySelector('[data-a]').innerHTML = `<button class="btn ${good ? 'ok' : 'bad'} block">המשך</button>`;
         app.querySelector('[data-a] button').onclick = () => { i++; draw(); };
       });

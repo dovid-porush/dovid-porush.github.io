@@ -34,5 +34,20 @@ function word(w) {
 export function ruToHeb(text) {
   return String(text || '').replace(/[А-Яа-яЁё]+/g, word);
 }
-// תעתיק לתצוגה לפי שפה (רוסית בלבד; יידיש כתובה באותיות עבריות, ואנגלית בלטינית)
-export const autoPron = (text, lang) => (lang === 'ru' ? ruToHeb(text) : '');
+// אנגלית: התעתיק שנכתב ידנית לכל מילה (מילון הקורס + מילון משלים)
+import { EN_DICT } from './en-translit.js';
+import { LANGS } from './content.js';
+let enMap = null;
+function buildEn() {
+  enMap = new Map(Object.entries(EN_DICT));
+  for (const w of LANGS.en.allWords) {
+    const ts = w.t.split(' / '), ps = (w.p || '').split(' / ');
+    ts.forEach((t, i) => { const k = t.trim().toLowerCase().replace(/[?!.]/g, ''); if (k && !/\s/.test(k) && ps[i]) enMap.set(k, ps[i].trim()); });
+  }
+}
+export function enToHeb(text) {
+  if (!enMap) buildEn();
+  return String(text || '').replace(/[A-Za-z][A-Za-z']*/g, t => enMap.get(t.toLowerCase()) || enMap.get(t.toLowerCase().replace(/'s$/, '')) || t);
+}
+// תעתיק לתצוגה לפי שפה (יידיש כתובה באותיות עבריות ולכן אין צורך)
+export const autoPron = (text, lang) => (lang === 'ru' ? ruToHeb(text) : lang === 'en' ? enToHeb(text) : '');
