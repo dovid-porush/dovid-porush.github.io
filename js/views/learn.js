@@ -17,7 +17,7 @@ export function learnView(app) {
     <div class="grid g3">
       ${!alphaDone(lang) && !ls.skipAlpha ? `<a class="card game-card" href="#alphabet-${lang}" style="outline:2.5px solid var(--accent)"><span class="gi" style="font-weight:800;font-size:22px">${GLYPH[lang]}</span><div><h3>שלב 0: ${esc(Lg.alphabetTitle)}</h3><p class="muted small">מתחילים כאן – לומדים לקרוא את האותיות</p></div></a>` : ''}
       <a class="card game-card" href="${nextHref(lang, nx)}"><span class="gi">${icon('play')}</span><div><h3>${ls.started ? 'המשך מאיפה שעצרת' : 'התחל מאפס'}</h3><p class="muted small">${nx ? (nx.li === 'test' ? 'מבחן יחידה ' + nx.unit.id : `יחידה ${nx.unit.id}, שיעור ${nx.li + 1}`) : 'סיימת את כל היחידות!'}</p></div></a>
-      <a class="card game-card" href="#alphabet-${lang}"><span class="gi" style="font-weight:800;font-size:22px">${GLYPH[lang]}</span><div><h3>${esc(Lg.alphabetTitle)}</h3><p class="muted small">${Lg.alphabet.length} אותיות וצלילים + תרגול</p></div></a>
+      ${!alphaDone(lang) && !ls.skipAlpha ? '' : `<a class="card game-card" href="#alphabet-${lang}"><span class="gi" style="font-weight:800;font-size:22px">${GLYPH[lang]}</span><div><h3>${esc(Lg.alphabetTitle)}</h3><p class="muted small">${Lg.alphabet.length} אותיות וצלילים + תרגול</p></div></a>`}
       <a class="card game-card" href="#placement-${lang}"><span class="gi">${icon('target')}</span><div><h3>מבחן רמה</h3><p class="muted small">${ls.placement != null ? `עשית: התחלה מיחידה ${ls.placement}` : 'יודע כבר משהו? נבדוק מאיפה להתחיל'}</p></div></a>
     </div>
     <div class="section-title"><h2>מסלול הלימוד</h2><span class="pill acc">${Math.round(Lg.units.reduce((a, u) => a + unitProgress(lang, u), 0) / Lg.units.length * 100)}%</span></div>
@@ -126,7 +126,7 @@ export function placementView(app, lang) {
 }
 function runPlacement(app, lang) {
   const Lg = LANGS[lang];
-  const qs = Lg.units.flatMap(u => sample(u.words.filter(w => !w.t.includes('...')), 2).map(w => ({ w, u: u.id, opts: shuffle([w, ...sample(u.words.filter(x => x !== w && x.h !== w.h), 3)]) })));
+  const qs = Lg.units.flatMap(u => sample(u.words.filter(w => !w.t.includes('...')), 2).map(w => ({ w, u: u.id, opts: shuffle([w, ...sample(u.words.filter(x => x !== w && x.h.replace(/\(.*?\)/g, '').trim() !== w.h.replace(/\(.*?\)/g, '').trim()), 3)]) })));
   let i = 0; const right = {};
   const draw = () => {
     if (i >= qs.length) return finish();

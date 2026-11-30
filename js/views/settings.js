@@ -52,6 +52,7 @@ export default function settingsView(app) {
     </div></div>`;
 
   const $ = s => app.querySelector(s);
+  if (!sup.voices && !app.dataset.voiceRetry) { app.dataset.voiceRetry = '1'; setTimeout(() => { if (location.hash === '#settings') settingsView(app); }, 900); }
   bindAccountCard(app, () => { settingsView(app); drawTop(); });
   $('[data-name]').onchange = e => { p.name = e.target.value.trim(); touch(); };
   $('[data-goal]').onchange = e => { p.dailyGoal = +e.target.value; touch(); };

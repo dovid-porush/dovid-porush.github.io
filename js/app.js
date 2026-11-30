@@ -61,6 +61,7 @@ export function langPicker() {
 
 function route() {
   stopSpeaking();
+  const ov = document.getElementById('overlay'); if (ov && !ov.hidden && S().profile.onboarded) { ov.hidden = true; ov.innerHTML = ''; }
   const name = location.hash.slice(1) || 'home';
   let view = null, params = [];
   for (const [re, fn] of ROUTES) { const m = name.match(re); if (m) { view = fn(); params = m.slice(1); break; } }
@@ -97,11 +98,12 @@ function onboarding() {
 }
 
 // מדידת זמן לימוד: רק כשהדף גלוי והייתה פעילות בדקה האחרונה
-let lastAct = Date.now();
+let lastAct = Date.now(), tick = 0;
 ['pointerdown', 'keydown', 'touchstart'].forEach(e => addEventListener(e, () => lastAct = Date.now(), { passive: true }));
 setInterval(() => {
   if (document.visibilityState === 'visible' && Date.now() - lastAct < 60e3) {
-    dayRec().secs += 15; S().langs[S().activeLang].time += 15; save();
+    dayRec().secs += 15; S().langs[S().activeLang].time += 15;
+    tick = (tick + 1) % 8; save(false, tick !== 0); // סנכרון ענן של זמן הלימוד רק פעם בשתי דקות
   }
 }, 15e3);
 addEventListener('scroll', () => $('#topbar')?.classList.toggle('scrolled', scrollY > 4), { passive: true });

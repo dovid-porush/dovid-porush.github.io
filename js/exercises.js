@@ -13,12 +13,30 @@ const KIND = {
 const sp = lang => (LANGS[lang].dir === 'rtl' ? 'rtl' : 'ltr');
 
 // ---------- מחוללים ----------
+// משמעות בסיסית (בלי הסוגריים) – כדי לא להציג שתי תשובות שנכונות באותה מידה
+const meaning = h => normalize(String(h || '').replace(/\(.*?\)/g, ''), 'he');
 const distract = (w, pool, field, n = 3) => {
-  const seen = new Set([normalize(w[field])]);
+  const seen = new Set([normalize(w[field])]), seenM = new Set([meaning(w.h)]);
   const out = [];
-  for (const x of shuffle(pool)) { const k = normalize(x[field]); if (!seen.has(k)) { seen.add(k); out.push(x); } if (out.length >= n) break; }
+  for (const x of shuffle(pool)) {
+    const k = normalize(x[field]), m = meaning(x.h);
+    if (!seen.has(k) && !seenM.has(m) && normalize(x.t) !== normalize(w.t)) { seen.add(k); seenM.add(m); out.push(x); }
+    if (out.length >= n) break;
+  }
+  if (out.length < n && pool !== LANGS[w.lang].allWords) return [...out, ...distract({ ...w, h: w.h }, LANGS[w.lang].allWords.filter(x => !out.includes(x)), field, n - out.length).filter(x => !out.includes(x))];
   return out;
 };
+// מציאת הצורה של המילה בתוך משפט (גם בהטיה: комната → комнаты)
+function findForm(w) {
+  const e = w.e || '';
+  const exact = variants(w.t).map(x => x.replace(/[?!.]/g, '').trim()).find(x => x.length > 1 && !x.includes('...') && e.toLowerCase().includes(x.toLowerCase()));
+  if (exact) { const i = e.toLowerCase().indexOf(exact.toLowerCase()); return { form: e.slice(i, i + exact.length), i, inflected: false }; }
+  if (w.lang === 'en' || /\s/.test(w.t.trim())) return null;
+  const stem = normalize(variants(w.t)[0], w.lang); if (stem.length < 4) return null;
+  const pre = stem.slice(0, Math.max(3, Math.min(stem.length - 2, 5)));
+  const m = [...e.matchAll(/[\p{L}'-]+/gu)].find(t => normalize(t[0], w.lang).startsWith(pre));
+  return m ? { form: m[0], i: m.index, inflected: true } : null;
+}
 export const gen = {
   intro: w => ({ type: 'intro', w }),
   mc_t2h: (w, pool) => ({ type: 'mc_t2h', w, opts: shuffle([w, ...distract(w, pool, 'h')]) }),
@@ -27,12 +45,10 @@ export const gen = {
   match: ws => ({ type: 'match', ws: ws.slice(0, 5) }),
   fill: (w, pool) => {
     if (!w.e) return null;
-    const v = variants(w.t).map(x => x.replace(/[?!.]/g, '').trim()).find(x => x.length > 1 && w.e.toLowerCase().includes(x.toLowerCase()));
-    if (!v || v.includes('...')) return null;
-    const i = w.e.toLowerCase().indexOf(v.toLowerCase());
-    const before = w.e.slice(0, i), after = w.e.slice(i + v.length);
-    const others = distract(w, pool.filter(x => !x.t.includes('...') && !x.t.includes('?')), 't').map(x => variants(x.t)[0]);
-    return { type: 'fill', w, before, after, answer: w.e.slice(i, i + v.length), opts: shuffle([w.e.slice(i, i + v.length), ...others]) };
+    const f = findForm(w); if (!f) return null;
+    const before = w.e.slice(0, f.i), after = w.e.slice(f.i + f.form.length);
+    const others = distract(w, pool.filter(x => !x.t.includes('...') && !x.t.includes('?')), 't').map(x => variants(x.t)[0]).filter(x => normalize(x) !== normalize(f.form));
+    return { type: 'fill', w, before, after, answer: f.form, inflected: f.inflected, opts: shuffle([f.form, ...others]) };
   },
   type: w => (w.t.includes('...') ? null : { type: 'type', w }),
   build: (s, sentences) => {
@@ -225,7 +241,7 @@ export class Player {
       if (sel.dataset.k === b.dataset.k) {
         [sel, b].forEach(x => { x.classList.remove('sel'); x.classList.add('right'); setTimeout(() => x.classList.add('gone'), 250); });
         srs.review(b.dataset.k, 4); if (left_n > 1) sfx(true);
-        if (--left_n === 0) this.answer({ type: 'match' }, errors <= 1, { explain: errors ? `היו ${errors} טעויות בהתאמה.` : 'כל הזוגות הותאמו בלי טעויות.' });
+        if (--left_n === 0) this.answer(ex, errors <= 1, { explain: errors ? `היו ${errors} טעויות בהתאמה.` : 'כל הזוגות הותאמו בלי טעויות.' });
       } else {
         errors++; sfx(false); const a = sel; a.classList.add('wrong'); b.classList.add('wrong');
         setTimeout(() => { a.classList.remove('wrong', 'sel'); b.classList.remove('wrong'); }, 450);
@@ -237,8 +253,8 @@ export class Player {
   }
   r_fill(ex) {
     const w = ex.w;
-    this.mc(ex, `<div class="ex-prompt">השלם את המשפט</div><div class="card"><div class="tgt" dir="${this.dir}" style="font-size:21px">${esc(yx(ex.before, this.lang))}<span style="border-bottom:3px solid var(--accent);padding:0 26px">&nbsp;</span>${esc(yx(ex.after, this.lang))}</div>${prLine(pron(ex.before + '…' + ex.after, this.lang))}<div class="muted small" style="margin-top:6px">${esc(w.eh)}</div></div>`,
-      o => tgt(o, this.lang) + prLine(pron(o, this.lang)), o => o === ex.answer, tgt(w.e, this.lang), o => `המשפט המלא: ${tgt(w.e, this.lang)} – ${esc(w.eh)}.<br>${this.wordExplain(w)}`);
+    this.mc(ex, `<div class="ex-prompt">השלם את המשפט</div>${ex.inflected ? `<div class="muted small">רמז: המילה החסרה היא ${tgt(w.t, this.lang)} – כאן היא מופיעה בצורה אחרת (הטיה)</div>` : ''}<div class="card"><div class="tgt" dir="${this.dir}" style="font-size:21px">${esc(yx(ex.before, this.lang))}<span style="border-bottom:3px solid var(--accent);padding:0 26px">&nbsp;</span>${esc(yx(ex.after, this.lang))}</div>${prLine(pron(ex.before + '…' + ex.after, this.lang))}<div class="muted small" style="margin-top:6px">${esc(w.eh)}</div></div>`,
+      o => tgt(o, this.lang) + prLine(pron(o, this.lang)), o => o === ex.answer, tgt(w.e, this.lang), o => `המשפט המלא: ${tgt(w.e, this.lang)} – ${esc(w.eh)}.<br>${this.wordExplain(w)}${ex.inflected ? `<br>במשפט הזה המילה מופיעה בצורה: ${tgt(ex.answer, this.lang)}` : ''}`);
   }
   r_type(ex) {
     const w = ex.w, kbd = this.lang === 'ru';
