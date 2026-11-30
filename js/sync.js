@@ -5,7 +5,7 @@ import cfg from './cloud-config.js';
 import { store, save, hooks, migrateState } from './store.js';
 
 const AUTH_KEY = 'lingoheb-auth';
-const EP = {
+export const EP = {
   auth: 'https://identitytoolkit.googleapis.com/v1/accounts:',
   token: 'https://securetoken.googleapis.com/v1/token',
   db: () => `https://firestore.googleapis.com/v1/projects/${cfg.projectId}/databases/(default)/documents/users/`
@@ -48,7 +48,7 @@ function keep(j) {
   session = { uid: j.localId || j.user_id, email: j.email || session?.email, idToken: j.idToken || j.id_token, refreshToken: j.refreshToken || j.refresh_token, exp: Date.now() + (+(j.expiresIn || j.expires_in || 3600) - 120) * 1000 };
   localStorage.setItem(AUTH_KEY, JSON.stringify(session));
 }
-async function token() {
+export async function token() {
   if (!session) throw new Error('לא מחובר');
   if (Date.now() < session.exp) return session.idToken;
   let res;

@@ -1,7 +1,7 @@
 // LingoHeb – נקודת כניסה: טעינה, ניתוב, ניווט ומדידת זמן לימוד
 import { load, save, store, dayRec } from './store.js';
 import { LANGS, LANG_ORDER, GLYPH } from './content.js';
-import { icon, esc, $, modal } from './ui.js';
+import { icon, esc, $, modal, toast } from './ui.js';
 import { stopSpeaking } from './speech.js';
 import { S, setLang, currentStreak, checkAchievements } from './core.js';
 import home from './views/home.js';
@@ -13,6 +13,9 @@ import statsView from './views/stats.js';
 import settingsView from './views/settings.js';
 import { cloudReady, user, syncNow, onSyncChange, status, hasPending } from './sync.js';
 import { accountModal, syncLabel } from './views/account.js';
+import { getMember, createMember, cachedMember, accessOf, checkAdmin, isAdminCached, activateWithCode, pushSummary } from './membership.js';
+import adminView from './views/admin.js';
+import { signOut } from './sync.js';
 
 const NAV = [
   ['home', 'בית', 'home'], ['learn', 'לימוד', 'learn'], ['vocab', 'מילים', 'cards'],
@@ -25,7 +28,7 @@ const ROUTES = [
   [/^alphabet-(ru|en|yi)$/, () => alphabetView], [/^vocab$/, () => vocabView], [/^review$/, () => reviewView],
   [/^tutor$/, () => tutorView], [/^talk-(ru|en|yi)-([a-z]+)$/, () => talkView],
   [/^games$/, () => gamesView], [/^game-([a-z0-9]+)$/, () => gameView],
-  [/^stats$/, () => statsView], [/^settings$/, () => settingsView]
+  [/^stats$/, () => statsView], [/^settings$/, () => settingsView], [/^admin$/, () => adminView]
 ];
 export const go = name => { if (location.hash.slice(1) === name) route(); else location.hash = name; };
 
@@ -36,7 +39,7 @@ function drawNav(cur) {
   $('#tabbar').innerHTML = NAV.map(([r, t, i]) => `<a class="tab ${sec === r ? 'on' : ''}" href="#${r}" ${sec === r ? 'aria-current="page"' : ''}>${icon(i)}<span>${t}</span></a>`).join('');
   $('#sidebar').innerHTML = `<a class="brand" href="#home"><span class="brand-mark">L</span>LingoHeb</a>` +
     NAV.map(([r, t, i]) => `<a class="side-link ${sec === r ? 'on' : ''}" href="#${r}">${icon(i)}${t}</a>`).join('') +
-    `<div style="margin-top:auto"></div><a class="side-link ${cur === 'settings' ? 'on' : ''}" href="#settings">${icon('settings')}הגדרות</a>`;
+    `<div style="margin-top:auto"></div>${isAdminCached() ? `<a class="side-link ${cur === 'admin' ? 'on' : ''}" href="#admin">${icon('shield')}ניהול מנויים</a>` : ''}<a class="side-link ${cur === 'settings' ? 'on' : ''}" href="#settings">${icon('settings')}הגדרות</a>`;
   drawTop();
 }
 export function drawTop() {
@@ -60,6 +63,7 @@ export function langPicker() {
 }
 
 function route() {
+  if (gated) return showGate(gated);
   stopSpeaking();
   const ov = document.getElementById('overlay'); if (ov && !ov.hidden && S().profile.onboarded) { ov.hidden = true; ov.innerHTML = ''; }
   const name = location.hash.slice(1) || 'home';
@@ -84,15 +88,15 @@ export { applyTheme, route };
 function onboarding() {
   modal(`<div class="stack"><span class="brand-mark" style="width:52px;height:52px;font-size:26px">L</span>
     <h1>ברוך הבא ל-LingoHeb</h1><p class="muted">לימוד רוסית, אנגלית ויידיש חסידית – הכול ישירות מעברית. ההתקדמות נשמרת במכשיר הזה.</p>
-    <label class="field">איך לקרוא לך? (לא חובה)<input type="text" data-name maxlength="30" placeholder="השם שלך"></label>
-    ${cloudReady() ? `<button class="btn ghost" data-login style="align-self:flex-start">${icon('cloud')} כבר יש לי משתמש – כניסה</button>` : ''}
+    <label class="field">איך לקרוא לך? (לא חובה)<input type="text" data-name maxlength="30" placeholder="השם שלך" value="${esc(S().profile.name || '')}"></label>
+    ${cloudReady() && !user() ? `<button class="btn ghost" data-login style="align-self:flex-start">${icon('cloud')} כבר יש לי משתמש – כניסה</button>` : ''}
     <div class="field">במה נתחיל?</div>
     <div class="grid g3">${LANG_ORDER.map(l => `<button class="btn" data-l="${l}" style="min-height:64px;flex-direction:column;gap:2px"><b style="color:var(--${l});font-size:22px">${GLYPH[l]}</b>${LANGS[l].name}</button>`).join('')}</div></div>`, {
     dismissible: false,
     onMount: (el, close) => { const lg = el.querySelector('[data-login]'); if (lg) lg.onclick = () => { close(); accountModal(() => { if (!S().profile.onboarded) { S().profile.onboarded = true; save(); } route(); }); }; el.querySelectorAll('[data-l]').forEach(b => b.onclick = () => {
-      S().profile.name = el.querySelector('[data-name]').value.trim().slice(0, 30);
+      const nm = el.querySelector('[data-name]').value.trim().slice(0, 30); if (nm) S().profile.name = nm;
       S().profile.onboarded = true; S().profileAt = Date.now(); setLang(b.dataset.l); save(); close();
-      if (cloudReady() && !user()) { go('learn'); setTimeout(() => accountModal(), 300); } else go('learn');
+      go('learn');
     }); }
   });
 }
@@ -111,12 +115,70 @@ addEventListener('visibilitychange', async () => {
   if (document.visibilityState === 'hidden') { save(true); if (user() && hasPending()) syncNow(); return; }
   if (user()) { const changed = await syncNow(); if (changed && safeToRerender()) { document.documentElement.dataset.lang = S().activeLang; route(); } }
 });
-const pullIfChanged = async () => { if (!user() || document.visibilityState !== 'visible') return; const changed = await syncNow(); if (changed && safeToRerender()) route(); };
+const pullIfChanged = async () => { if (gated || !user() || document.visibilityState !== 'visible') return; const changed = await syncNow(); pushSummary(); if (changed && safeToRerender()) route(); };
 addEventListener('focus', pullIfChanged);
 addEventListener('pageshow', pullIfChanged);
 setInterval(pullIfChanged, 60e3);
 // לא מרעננים מסך באמצע שיעור, מבחן, משחק או שיחה
 const safeToRerender = () => !/^(lesson|test|game-|talk|review|placement)/.test(location.hash.slice(1)) && document.getElementById('overlay').hidden;
+
+// ---------- שער כניסה: משתמש ואישור מנוי ----------
+let gated = null;
+function showGate(kind) {
+  gated = kind;
+  document.body.classList.add('gated');
+  const app = $('#app'), close = () => { const ov = $('#overlay'); ov.hidden = true; ov.innerHTML = ''; };
+  close();
+  const exp = cachedMember()?.paidUntil;
+  const pages = {
+    welcome: `<div class="gate">
+      <div class="gate-art" aria-hidden="true"><span style="background:var(--ru)">Я</span><span style="background:var(--en)">A</span><span style="background:var(--yi)">א</span></div>
+      <h1>לומדים שפות – ישירות מעברית</h1>
+      <p class="muted">רוסית, אנגלית ויידיש בשיעורים קצרים וברורים, עם חזרה חכמה, משחקים ומורה לשיחה.</p>
+      <ul class="gate-list"><li>${icon('check')}מתחילים מאפס – גם מהאותיות</li><li>${icon('check')}10 דקות ביום מספיקות</li><li>${icon('check')}ההתקדמות נשמרת בטלפון ובמחשב</li></ul>
+      <div class="stack" style="width:100%;max-width:360px"><button class="btn primary block" data-signup>הרשמה</button><button class="btn block" data-signin>כבר יש לי משתמש – כניסה</button></div></div>`,
+    pending: `<div class="gate"><div class="gate-icon">${icon('clock')}</div><h1>ההרשמה התקבלה</h1>
+      <p class="muted">החשבון שלך (<span dir="ltr">${esc(gateEmail())}</span>) ממתין לאישור. ברגע שיאושר תוכל להתחיל ללמוד.</p>
+      <div class="card stack" style="width:100%;max-width:380px"><label class="field">יש לך קוד הצטרפות?<input type="text" data-code dir="ltr" autocapitalize="characters" placeholder="הקלד קוד"></label><button class="btn primary block" data-use-code>הפעל עם קוד</button></div>
+      <div class="row"><button class="btn" data-recheck>${icon('refresh')} בדוק שוב</button><button class="btn ghost" data-out>התנתק</button></div></div>`,
+    blocked: `<div class="gate"><div class="gate-icon bad">${icon('lock')}</div><h1>החשבון לא פעיל</h1><p class="muted">הגישה לחשבון הזה הושבתה. לפרטים פנה למנהל האתר.</p><button class="btn ghost" data-out>התנתק</button></div>`,
+    expired: `<div class="gate"><div class="gate-icon bad">${icon('clock')}</div><h1>תוקף המנוי הסתיים</h1><p class="muted">${exp ? 'המנוי היה בתוקף עד ' + new Date(exp).toLocaleDateString('he-IL') + '. ' : ''}כדי להמשיך ללמוד יש לחדש את המנוי. ההתקדמות שלך שמורה.</p>
+      <div class="row"><button class="btn primary" data-recheck>${icon('refresh')} בדוק שוב</button><button class="btn ghost" data-out>התנתק</button></div></div>`
+  };
+  app.innerHTML = pages[kind] || pages.welcome;
+  $('#topbar').innerHTML = `<span class="brand"><span class="brand-mark">L</span>LingoHeb</span>`;
+  $('#tabbar').innerHTML = ''; $('#sidebar').innerHTML = '';
+  const after = () => gateCheck(true);
+  app.querySelector('[data-signup]')?.addEventListener('click', () => accountModal(after, 'signup'));
+  app.querySelector('[data-signin]')?.addEventListener('click', () => accountModal(after, 'signin'));
+  app.querySelector('[data-recheck]')?.addEventListener('click', () => gateCheck(true));
+  app.querySelector('[data-out]')?.addEventListener('click', () => { signOut(); try { localStorage.removeItem('lingoheb-member'); } catch { } location.reload(); });
+  app.querySelector('[data-use-code]')?.addEventListener('click', async () => {
+    const code = app.querySelector('[data-code]').value.trim(); if (code.length < 4) return toast('הקוד קצר מדי');
+    try { if (await activateWithCode(code)) { toast('הקוד התקבל – ברוך הבא!'); gateCheck(true); } else toast('הקוד לא נכון'); } catch (e) { toast(e.message); }
+  });
+}
+const gateEmail = () => user()?.email || '';
+// בודק אם מותר להיכנס. מחזיר true אם האתר פתוח למשתמש
+async function gateCheck(rerender = false) {
+  if (!cloudReady()) { gated = null; return true; }
+  if (!user()) { showGate('welcome'); return false; }
+  let m;
+  try { m = await getMember(); if (!m) m = await createMember(); }
+  catch (e) {
+    // 403 = כללי האבטחה החדשים עוד לא הודבקו ב-Firebase: ממשיכים כמו קודם (בלי בקרת גישה)
+    if (e.status === 403) { gated = null; document.body.classList.remove('gated'); if (rerender) { route(); if (!S().profile.onboarded) onboarding(); } return true; }
+    m = cachedMember(); if (!m) { if (e.offline) { gated = null; return true; } showGate('pending'); return false; }
+  }
+  const admin = await checkAdmin().catch(() => false);
+  if (admin && m && m.status !== 'active') { try { const { updateMember } = await import('./membership.js'); await updateMember(user().uid, { status: 'active' }); m.status = 'active'; } catch { } }
+  const a = admin ? 'active' : accessOf(m);
+  if (a !== 'active') { showGate(a); return false; }
+  const wasGated = gated; gated = null; document.body.classList.remove('gated');
+  if (rerender || wasGated) { applyTheme(); document.documentElement.dataset.lang = S().activeLang; route(); if (!S().profile.onboarded) onboarding(); }
+  pushSummary(true);
+  return true;
+}
 
 (async function boot() {
   await load();
@@ -124,10 +186,12 @@ const safeToRerender = () => !/^(lesson|test|game-|talk|review|placement)/.test(
   document.documentElement.dataset.lang = S().activeLang;
   matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', applyTheme);
   addEventListener('hashchange', route);
+  const open = await gateCheck();
+  if (!open) { addEventListener('hashchange', () => gated && showGate(gated)); return; }
   route();
   checkAchievements();
-  onSyncChange(() => { if (!document.querySelector('#topbar input')) drawTop(); });
-  if (user()) { const changed = await syncNow(); if (changed && safeToRerender()) { applyTheme(); document.documentElement.dataset.lang = S().activeLang; route(); } }
+  onSyncChange(() => { if (!gated && !document.querySelector('#topbar input')) drawTop(); });
+  if (user()) { const changed = await syncNow(); pushSummary(true); if (changed && safeToRerender()) { applyTheme(); document.documentElement.dataset.lang = S().activeLang; route(); } }
   if (!S().profile.onboarded) onboarding();
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => { });
 })();

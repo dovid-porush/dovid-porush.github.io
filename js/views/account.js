@@ -1,5 +1,6 @@
 // מסכי החשבון: הרשמה, כניסה, איפוס סיסמה ומצב סנכרון
 import { icon, esc, modal, toast } from '../ui.js';
+import { store, save } from '../store.js';
 import { cloudReady, user, signIn, signUp, resetPassword, signOut, syncNow, status } from '../sync.js';
 
 export function syncLabel() {
@@ -8,15 +9,16 @@ export function syncLabel() {
   return { syncing: 'מסנכרן…', ok: 'מסונכרן', error: 'שגיאת סנכרון', offline: 'אין חיבור – יסונכרן אחר כך', idle: 'מחובר' }[status.state] || 'מחובר';
 }
 
-export function accountModal(onDone) {
+export function accountModal(onDone, startMode = 'signup') {
   if (!cloudReady()) { toast('הסנכרון בענן עדיין לא הופעל באתר הזה.'); return; }
-  let mode = 'signup';
+  let mode = startMode;
   const close = modal(`<div class="stack" data-acc></div>`, { onMount: el => draw(el.querySelector('[data-acc]')) });
   function draw(box) {
     box.innerHTML = `<span class="gi" style="width:52px;height:52px;border-radius:16px;display:grid;place-items:center;background:color-mix(in srgb,var(--accent) 14%,transparent);color:var(--accent)">${icon('cloud')}</span>
       <h2>${mode === 'signup' ? 'יצירת משתמש' : mode === 'signin' ? 'כניסה למשתמש' : 'איפוס סיסמה'}</h2>
       <p class="muted small">${mode === 'reset' ? 'נשלח לך אימייל עם קישור לבחירת סיסמה חדשה.' : 'עם משתמש, ההתקדמות נשמרת בענן ומתעדכנת אוטומטית בין הפלאפון למחשב. ההתקדמות שכבר יש במכשיר הזה תישמר.'}</p>
       <form class="stack" data-form method="post" action="#" autocomplete="on">
+      ${mode === 'signup' ? `<label class="field">שם (כך נכיר אותך)<input type="text" name="name" data-name autocomplete="name" maxlength="40" placeholder="השם שלך" value="${esc(store.state.profile.name || '')}"></label>` : ''}
       <label class="field">אימייל<input type="email" name="username" id="lh-email" data-email dir="ltr" autocomplete="username" inputmode="email" autocapitalize="off" placeholder="name@gmail.com" required></label>
       ${mode !== 'reset' ? `<label class="field">סיסמה${mode === 'signup' ? ' (לפחות 6 תווים)' : ''}<input type="password" name="password" id="lh-pw" data-pw dir="ltr" autocomplete="${mode === 'signup' ? 'new-password' : 'current-password'}" ${mode === 'signup' ? 'passwordrules="minlength: 6;"' : ''} required></label>` : ''}
       <div class="small" data-err style="color:var(--bad)"></div>
@@ -34,9 +36,9 @@ export function accountModal(onDone) {
       go.disabled = true; err.textContent = ''; go.textContent = 'רגע…';
       try {
         if (mode === 'reset') { await resetPassword(email); toast('נשלח אימייל לאיפוס הסיסמה', 4000); mode = 'signin'; draw(box); return; }
-        if (mode === 'signup') await signUp(email, pw); else await signIn(email, pw);
+        if (mode === 'signup') { const nm = box.querySelector('[data-name]')?.value.trim(); if (nm) { store.state.profile.name = nm.slice(0, 40); store.state.profileAt = Date.now(); save(); } await signUp(email, pw); } else await signIn(email, pw);
         try { if (window.PasswordCredential && mode !== 'reset') navigator.credentials.store(new PasswordCredential({ id: email, password: pw, name: email })); } catch { }
-        close(); toast(status.state === 'ok' ? 'מחובר! ההתקדמות מסונכרנת בענן.' : 'מחובר. ' + (status.error || ''), 3500);
+        close(); toast(mode === 'signup' ? 'ההרשמה הצליחה' : 'נכנסת בהצלחה', 2500);
         onDone && onDone();
       } catch (e) { err.textContent = e.message; go.disabled = false; go.textContent = mode === 'signup' ? 'צור משתמש' : 'היכנס'; }
     };
@@ -64,5 +66,5 @@ export function accountCard() {
 export function bindAccountCard(root, rerender) {
   root.querySelector('[data-acc]')?.addEventListener('click', () => accountModal(rerender));
   root.querySelector('[data-syncnow]')?.addEventListener('click', async () => { await syncNow(); toast(status.state === 'ok' ? 'מסונכרן' : status.error || 'הסנכרון נכשל'); rerender(); });
-  root.querySelector('[data-signout]')?.addEventListener('click', () => { signOut(); toast('התנתקת. ההתקדמות נשארת גם במכשיר הזה.'); rerender(); });
+  root.querySelector('[data-signout]')?.addEventListener('click', () => { signOut(); try { localStorage.removeItem('lingoheb-member'); } catch { } location.reload(); });
 }

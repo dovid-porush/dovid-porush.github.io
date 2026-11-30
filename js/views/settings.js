@@ -5,12 +5,14 @@ import { save, store, exportData, importData, resetAll } from '../store.js';
 import { speak, voiceFor, speechSupport, canListen, listen, listenReason, isIOS, isStandalone } from '../speech.js';
 import { applyTheme, drawTop, route } from '../app.js';
 import { accountCard, bindAccountCard } from './account.js';
+import { isAdminCached } from '../membership.js';
 
 export default function settingsView(app) {
   const p = S().profile, touch = () => { S().profileAt = Date.now(); save(); }, sup = speechSupport();
   const v = { ru: voiceFor('ru-RU'), en: voiceFor('en-US'), de: voiceFor('de-DE') };
   app.innerHTML = `<div class="stack" style="max-width:760px">
     <div class="page-head"><h1>הגדרות</h1></div>
+    ${isAdminCached() ? `<a class="card game-card" href="#admin"><span class="gi">${icon('shield')}</span><div><h3>ניהול מנויים</h3><p class="muted small">כל הנרשמים, אישורים, מסלולים והגדרות הצטרפות</p></div></a>` : ''}
     ${accountCard()}
     <div class="card stack"><h2>פרופיל</h2>
       <label class="field">השם שלך<input type="text" data-name maxlength="30" value="${esc(p.name)}" placeholder="לברכה במסך הבית"></label>

@@ -21,19 +21,22 @@ export function learnView(app) {
       <a class="card game-card" href="#placement-${lang}"><span class="gi">${icon('target')}</span><div><h3>מבחן רמה</h3><p class="muted small">${ls.placement != null ? `עשית: התחלה מיחידה ${ls.placement}` : 'יודע כבר משהו? נבדוק מאיפה להתחיל'}</p></div></a>
     </div>
     <div class="section-title"><h2>מסלול הלימוד</h2><span class="pill acc">${Math.round(Lg.units.reduce((a, u) => a + unitProgress(lang, u), 0) / Lg.units.length * 100)}%</span></div>
-    <div class="stack">${Lg.units.map(u => {
+    <div class="path">${Lg.units.map(u => {
       const open = isUnitOpen(lang, u.id), p = unitProgress(lang, u), done = p >= 1;
-      return `<div class="card unit ${done ? 'done' : open ? 'open' : 'locked'}">
-        <div class="unit-num">${done ? icon('check') : open ? u.id : icon('lock')}</div>
-        <div><div class="spread"><a href="#unit-${lang}-${u.id}" style="color:inherit;text-decoration:none"><h3>${esc(u.title)}</h3></a><span class="pill">${u.level}</span></div>
-          <p class="muted small">${esc(u.desc)} · ${u.words.length} מילים</p>
-          ${open ? `<div class="lessons">${u.lessons.map((_, i) => {
-            const d = isLessonDone(lang, u.id, i), isNext = nx && nx.unit.id === u.id && nx.li === i;
-            return `<a class="lesson-chip ${d ? 'done' : isNext ? 'next' : ''}" href="#lesson-${lang}-${u.id}-${i}">${d ? icon('check') : ''}שיעור ${i + 1}</a>`;
-          }).join('')}<a class="lesson-chip ${testPassed(lang, u.id) ? 'done' : nx && nx.unit.id === u.id && nx.li === 'test' ? 'next' : ''}" href="#test-${lang}-${u.id}">${icon('target')}מבחן</a>
-          <a class="lesson-chip" href="#unit-${lang}-${u.id}">${icon('book')}מילים ודקדוק</a></div>`
-          : `<p class="small muted" style="margin-top:6px">נפתח אחרי מעבר המבחן של יחידה ${u.id - 1} (70% ומעלה). <a href="#test-${lang}-${u.id - 1}">למבחן</a></p>`}
-        </div></div>`;
+      const X = [0, 56, 84, 56, 0, -56, -84, -56];
+      const nodes = [...u.lessons.map((ws, i) => ({ i, href: `#lesson-${lang}-${u.id}-${i}`, d: isLessonDone(lang, u.id, i), label: `שיעור ${i + 1}`, sub: `${ws.length} מילים` })),
+        { i: 'test', href: `#test-${lang}-${u.id}`, d: testPassed(lang, u.id), label: 'מבחן יחידה', sub: 'פותח את היחידה הבאה', test: true }];
+      return `<div class="unit-banner ${done ? 'done' : open ? '' : 'locked'}">
+          <div><div class="small">יחידה ${u.id} · ${u.level}</div><h3>${esc(u.title)}</h3><div class="small">${esc(u.desc)}</div>
+          ${open ? `<div class="bar"><i style="width:${p * 100}%"></i></div>` : `<div class="small" style="margin-top:6px">${icon('lock')} נפתחת אחרי מבחן יחידה ${u.id - 1}</div>`}</div>
+          <a class="btn" href="#unit-${lang}-${u.id}">${icon('book')} מילים ודקדוק</a></div>
+        ${open ? `<div class="nodes">${nodes.map((n, k) => {
+          const cur = nx && nx.unit.id === u.id && nx.li === n.i;
+          return `<div class="node-wrap ${cur ? 'current' : ''}" style="--x:${X[k % X.length]}px">
+            ${cur ? '<div class="start-bubble">התחל כאן</div>' : ''}
+            <a class="node ${n.test ? 'test' : ''} ${n.d ? 'done' : ''} ${cur ? 'current' : ''}" href="${n.href}" aria-label="${n.label}">${icon(n.d ? 'check' : n.test ? 'trophy' : cur ? 'play' : 'star')}</a>
+            <div class="node-label">${n.label}<br><span style="font-weight:400">${n.sub}</span></div></div>`;
+        }).join('')}</div>` : ''}`;
     }).join('')}</div></div>`;
 }
 
@@ -90,7 +93,23 @@ export function lessonView(app, lang, uid, li) {
       resultScreen(app, { title: r.score >= 80 ? 'שיעור מצוין!' : r.score >= 50 ? 'שיעור הושלם' : 'הושלם – כדאי לחזור עליו', ...r, xp, lang, again: `#lesson-${lang}-${u.id}-${li}`, next: nextHref(lang, nx), nextLabel: nx ? 'לשיעור הבא' : 'למסלול' });
     }
   });
-  askResume(app, key, start);
+  askResume(app, key, start, () => lessonIntro(app, lang, u, li, () => start(null)));
+}
+
+// מסך פתיחה לשיעור: מה לומדים ואיך זה עובד
+function lessonIntro(app, lang, u, li, begin) {
+  const ws = u.lessons[li], Lg = LANGS[lang];
+  app.innerHTML = `<div class="player"><div class="player-top"><a class="icon-btn" href="#learn" aria-label="חזרה">${icon('x')}</a><div class="bar"><i style="width:0"></i></div></div>
+    <div><span class="pill acc">יחידה ${u.id} · שיעור ${li + 1} מתוך ${u.lessons.length}</span><h1 style="margin-top:8px">${esc(u.title)}</h1><p class="muted">כ-10 דקות · ${ws.length} מילים חדשות</p></div>
+    <div class="card stack"><h3>מה נלמד בשיעור</h3>
+      <div class="wordlist">${ws.map(w => `<div>${tgt(w.t, lang)}${prLine(pron(w, lang))}<div class="small muted">${esc(w.h)}</div></div>`).join('')}</div></div>
+    <div class="card lesson-plan"><h3>איך השיעור בנוי</h3>
+      <div class="step"><span class="num">1</span><span>מכירים כל מילה: איך כותבים, איך אומרים ומה הפירוש</span></div>
+      <div class="step"><span class="num">2</span><span>מתרגלים: בחירה, האזנה, התאמה, השלמה וכתיבה</span></div>
+      <div class="step"><span class="num">3</span><span>מבחן קצר של 3 שאלות. טעויות חוזרות בסוף – בלי לחץ</span></div></div>
+    ${li === 0 && u.grammar ? `<div class="grammar"><h3>טיפ דקדוק: ${esc(u.grammar.title)}</h3><p style="margin-top:6px">${esc(u.grammar.body)}</p></div>` : ''}
+    <div class="player-actions"><button class="btn primary block" data-begin>${icon('play')} התחל שיעור</button></div></div>`;
+  app.querySelector('[data-begin]').onclick = begin;
 }
 
 export function testView(app, lang, uid) {
@@ -260,9 +279,9 @@ function alphaQuiz(app, lang) {
 }
 
 // אם יש שיעור שנעצר באמצע – שואלים אם להמשיך
-function askResume(app, key, start) {
+function askResume(app, key, start, fresh) {
   const ss = savedSession(key);
-  if (!ss) return start(null);
+  if (!ss) return fresh ? fresh() : start(null);
   const total = ss.seq.length, at = Math.min(ss.i + 1, total);
   modal(`<h2>להמשיך מאיפה שעצרת?</h2><p class="muted">עצרת בשאלה ${at} מתוך ${total}.</p>
     <div class="bar"><i style="width:${Math.round(ss.i / total * 100)}%"></i></div>
@@ -270,7 +289,7 @@ function askResume(app, key, start) {
     dismissible: false,
     onMount: (el, close) => {
       el.querySelector('[data-cont]').onclick = () => { close(); start(ss); };
-      el.querySelector('[data-new]').onclick = () => { close(); clearSession(); start(null); };
+      el.querySelector('[data-new]').onclick = () => { close(); clearSession(); fresh ? fresh() : start(null); };
     }
   });
 }

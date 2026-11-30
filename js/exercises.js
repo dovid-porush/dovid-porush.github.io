@@ -10,6 +10,13 @@ const KIND = {
   intro: 'מילה חדשה', mc_t2h: 'מה הפירוש?', mc_h2t: 'בחר את התרגום', listen: 'תרגול האזנה', match: 'התאמת זוגות',
   fill: 'השלמת משפט', type: 'תרגום מעברית', build: 'בניית משפט', sent: 'תרגום לעברית', speak: 'תרגול הגייה'
 };
+const S_HOW = () => store.state.profile.hideHow !== true;
+const HOW = {
+  intro: 'קרא את המילה, לחץ על הרמקול כדי לשמוע, ועבור הלאה כשאתה מוכן.', mc_t2h: 'בחר את התרגום הנכון לעברית.', mc_h2t: 'בחר איך אומרים את זה בשפה החדשה.',
+  listen: 'לחץ על הרמקול, הקשב, ובחר את המילה ששמעת.', match: 'לחץ על מילה, ואחר כך על התרגום שלה.', fill: 'בחר את המילה שחסרה במשפט.',
+  type: 'כתוב את המילה במקלדת ולחץ "בדוק". לא בטוח? יש כפתור רמז.', build: 'לחץ על המילים לפי הסדר הנכון כדי לבנות את המשפט.', sent: 'קרא את המשפט ובחר מה הוא אומר בעברית.',
+  speak: 'לחץ על המיקרופון ואמור את המילה בקול.'
+};
 const sp = lang => (LANGS[lang].dir === 'rtl' ? 'rtl' : 'ltr');
 
 // ---------- מחוללים ----------
@@ -129,6 +136,7 @@ export class Player {
       <div class="player-top"><button class="icon-btn" data-exit aria-label="יציאה">${icon('x')}</button>
       <div class="bar"><i style="width:${(done / this.seq.length) * 100}%"></i></div></div>
       <div class="ex-kind">${ex.quiz ? 'מבחן · ' : ''}${KIND[ex.type]}</div>
+      ${S_HOW() ? `<div class="ex-how">${HOW[ex.type] || ''}</div>` : ''}
       <div data-body class="stack"></div>
       <div data-fb></div>
       <div class="player-actions" data-actions></div></div>`;
