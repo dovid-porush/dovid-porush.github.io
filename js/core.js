@@ -1,10 +1,14 @@
 // לוגיקה משותפת: התקדמות, XP, הישגים
-import { store, save, addXP, dayRec, currentStreak, bump } from './store.js';
+import { store, save, addXP, dayRec, currentStreak, bump, today } from './store.js';
+import { checkRewards } from './rewards.js';
 import { LANGS, LANG_ORDER } from './content.js';
 import * as srs from './srs.js';
 import { toast, confetti } from './ui.js';
 
 export const S = () => store.state;
+// כמה ימי רצף הושגו בפעילות האחרונה (0 אם הרצף כבר נספר היום) – לחגיגה במסך הסיום
+export let lastStreakUp = 0;
+export const takeStreakUp = () => { const v = lastStreakUp; lastStreakUp = 0; return v; };
 export const L = (code = S().activeLang) => LANGS[code];
 export const LS = (code = S().activeLang) => S().langs[code];
 
@@ -41,10 +45,12 @@ export function completeLesson(lang, unitId, li, score, secs) {
   const first = !ls.lessons[id];
   ls.lessons[id] = { best: Math.max(score, ls.lessons[id]?.best || 0), at: Date.now() };
   ls.last = { unit: unitId, li }; ls.started = true;
-  bump('lessons', 1, lang);
+  bump('lessons', 1, lang); if (score === 100) bump('perfect', 1, lang);
+  const streakBefore = ls.streak.last === today();
   const xp = 10 + Math.round(score / 10) + (score === 100 ? 5 : 0) + (first ? 0 : -5);
   addXP(Math.max(5, xp), lang);
-  checkAchievements();
+  checkAchievements(); checkRewards(lang);
+  lastStreakUp = !streakBefore ? ls.streak.count : 0;
   return Math.max(5, xp);
 }
 export function completeTest(lang, unitId, score) {
@@ -52,7 +58,7 @@ export function completeTest(lang, unitId, score) {
   ls.tests[unitId] = Math.max(score, ls.tests[unitId] || 0); ls.started = true;
   let xp = 10 + Math.round(score / 5);
   if (score >= 70 && ls.unlocked <= unitId) { ls.unlocked = Math.min(LANGS[lang].units.length, unitId + 1); xp += 10; }
-  addXP(xp, lang); checkAchievements();
+  addXP(xp, lang); checkAchievements(); checkRewards(lang);
   return xp;
 }
 

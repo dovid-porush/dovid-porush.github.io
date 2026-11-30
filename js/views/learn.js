@@ -1,6 +1,7 @@
 import { LANGS, unitOf, GLYPH } from '../content.js';
 import { icon, esc, tgt, yx, sfx, modal, pron, prLine, autoplay, shuffle, sample, confetti, toast } from '../ui.js';
-import { S, L, LS, unitProgress, isLessonDone, isUnitOpen, testPassed, nextLesson, completeLesson, completeTest, setLang } from '../core.js';
+import { S, L, LS, unitProgress, isLessonDone, isUnitOpen, testPassed, nextLesson, completeLesson, completeTest, setLang, takeStreakUp } from '../core.js';
+import { rewardsBlock, celebrate, checkRewards } from '../rewards.js';
 import { Player, buildLesson, buildUnitTest, gen, savedSession, clearSession } from '../exercises.js';
 import { speak, canSpeak } from '../speech.js';
 import { save, addXP } from '../store.js';
@@ -16,7 +17,8 @@ export function learnView(app) {
     ${Lg.dialectNote ? `<div class="note info small">${esc(Lg.dialectNote)}</div>` : ''}
     <div class="grid g3">
       ${!alphaDone(lang) && !ls.skipAlpha ? `<a class="card game-card" href="#alphabet-${lang}" style="outline:2.5px solid var(--accent)"><span class="gi" style="font-weight:800;font-size:22px">${GLYPH[lang]}</span><div><h3>שלב 0: ${esc(Lg.alphabetTitle)}</h3><p class="muted small">מתחילים כאן – לומדים לקרוא את האותיות</p></div></a>` : ''}
-      <a class="card game-card" href="${nextHref(lang, nx)}"><span class="gi">${icon('play')}</span><div><h3>${ls.started ? 'המשך מאיפה שעצרת' : 'התחל מאפס'}</h3><p class="muted small">${nx ? (nx.li === 'test' ? 'מבחן יחידה ' + nx.unit.id : `יחידה ${nx.unit.id}, שיעור ${nx.li + 1}`) : 'סיימת את כל היחידות!'}</p></div></a>
+      ${(() => { const ca = currentActivity(lang); return ca ? `<a class="card game-card" href="${ca.href}" style="outline:2.5px solid var(--accent)"><span class="gi">${icon('play')}</span><div><h3>המשך מאיפה שעצרת</h3><p class="muted small">${esc(ca.label)} · שאלה ${ca.at} מתוך ${ca.total}</p></div></a>`
+        : `<a class="card game-card" href="${nextHref(lang, nx)}"><span class="gi">${icon('play')}</span><div><h3>${ls.started ? 'השיעור הבא' : 'התחל מאפס'}</h3><p class="muted small">${nx ? (nx.li === 'test' ? 'מבחן יחידה ' + nx.unit.id : `יחידה ${nx.unit.id}, שיעור ${nx.li + 1}`) : 'סיימת את כל היחידות!'}</p></div></a>`; })()}
       ${!alphaDone(lang) && !ls.skipAlpha ? '' : `<a class="card game-card" href="#alphabet-${lang}"><span class="gi" style="font-weight:800;font-size:22px">${GLYPH[lang]}</span><div><h3>${esc(Lg.alphabetTitle)}</h3><p class="muted small">${Lg.alphabet.length} אותיות וצלילים + תרגול</p></div></a>`}
       <a class="card game-card" href="#placement-${lang}"><span class="gi">${icon('target')}</span><div><h3>מבחן רמה</h3><p class="muted small">${ls.placement != null ? `עשית: התחלה מיחידה ${ls.placement}` : 'יודע כבר משהו? נבדוק מאיפה להתחיל'}</p></div></a>
     </div>
@@ -62,7 +64,8 @@ export function resultScreen(app, { title, score, correct, total, xp, mistakes =
   const uniq = [...new Map(mistakes.filter(m => m.w).map(m => [m.w.key, m.w])).values()];
   app.innerHTML = `<div class="player"><div class="result-hero">
       <div class="score">${score}%</div><h1>${esc(title)}</h1>
-      <p class="muted">${correct} מתוך ${total} נכונות בניסיון הראשון${xp ? ` · +${xp} XP` : ''}</p>${extra}</div>
+      <p class="muted">${correct} מתוך ${total} נכונות בניסיון הראשון${xp ? ` · +${xp} XP` : ''}${arguments[1].maxCombo >= 3 ? ` · ${arguments[1].maxCombo} ברצף` : ''}</p>${extra}</div>
+    ${lang ? rewardsBlock(lang) : ''}
     ${uniq.length ? `<div class="card"><h3>מילים לחזרה</h3><p class="muted small">המילים האלה נוספו לחזרה החכמה.</p>${uniq.map(w => `<div class="vocab-item"><span></span><div>${tgt(w.t, lang)}<div class="muted small">${esc(w.h)}</div></div><span></span></div>`).join('')}</div>` : ''}
     <div class="player-actions">${again || onAgain ? `<a class="btn" href="${again || '#'}" data-again>שוב</a>` : ''}<a class="btn primary" href="${next || '#'}" data-next-btn>${esc(nextLabel)}</a></div></div>`;
   // קישור לאותה כתובת לא מפעיל מעבר – לכן מטפלים בזה ידנית
@@ -89,6 +92,8 @@ export function lessonView(app, lang, uid, li) {
     onExit: () => go('learn'),
     onFinish: r => {
       const xp = completeLesson(lang, u.id, li, r.score, r.secs);
+      const su = takeStreakUp();
+      if (su) celebrate({ icon: 'flame', title: su === 1 ? 'התחלת רצף!' : `${su} ימי רצף!`, text: su === 1 ? `למדת היום ${LANGS[lang].name}. חזור מחר כדי להמשיך את הרצף.` : `למדת ${LANGS[lang].name} ${su} ימים ברציפות. אל תשבור את הרצף מחר!`, color: 'var(--fire)', button: 'אני אחזור מחר' });
       const nx = nextLesson(lang);
       resultScreen(app, { title: r.score >= 80 ? 'שיעור מצוין!' : r.score >= 50 ? 'שיעור הושלם' : 'הושלם – כדאי לחזור עליו', ...r, xp, lang, again: `#lesson-${lang}-${u.id}-${li}`, next: nextHref(lang, nx), nextLabel: nx ? 'לשיעור הבא' : 'למסלול' });
     }
@@ -194,32 +199,45 @@ export function alphabetView(app, lang) {
   app.innerHTML = `<div class="stack">${back('#learn', 'מסלול הלימוד')}
     <div class="page-head"><h1>${esc(Lg.alphabetTitle)}</h1><p class="muted">${esc(Lg.alphabetIntro)}</p></div>
     <div class="note info small">כל חלק מלמד כמה אותיות: רואים את האות, שומעים מילה לדוגמה (בלחיצה על הרמקול) ומתרגלים. ${lang === 'yi' ? 'ביידיש האותיות עבריות – כאן לומדים את מה שנקרא אחרת מבעברית.' : 'בשיעורים יופיע תמיד גם תעתיק בעברית.'}</div>
-    <div class="stack">${parts.map((pt, g) => `<a class="card game-card" href="#" data-g="${g}" style="${g === nextG ? 'outline:2.5px solid var(--accent)' : ''}">
+    <div class="stack">${parts.map((pt, g) => `<a class="card game-card" href="#alphapart-${lang}-${g}" data-g="${g}" style="${g === nextG ? 'outline:2.5px solid var(--accent)' : ''}">
       <span class="gi" style="font-weight:800">${done[g] >= 60 ? icon('check') : g + 1}</span>
       <div style="flex:1"><h3>חלק ${g + 1}: <span dir="${Lg.dir}">${pt.map(a => esc(a[0].split(' ')[0])).join(' ')}</span></h3><p class="muted small">${pt.length} אותיות${done[g] != null ? ` · ציון ${done[g]}%` : g === nextG ? ' · הבא בתור' : ''}</p></div></a>`).join('')}</div>
     <div class="row"><button class="btn" data-quiz>${icon('target')} מבחן על כל האותיות</button></div>
     <h2>כל האותיות</h2>
     <div class="letters">${Lg.alphabet.map((a, i) => `<button class="letter" data-i="${i}"><span class="L" dir="${Lg.dir}">${esc(a[0])}</span><span class="small"><b>${esc(a[1])}</b></span><span class="small muted"><span class="tgt" dir="${Lg.dir}">${esc(a[2])}</span>${readHelp(a, lang) ? ` (${esc(readHelp(a, lang))})` : ''} – ${esc(a[3])}</span></button>`).join('')}</div></div>`;
   app.querySelectorAll('.letter').forEach(b => b.onclick = () => canSpeak(lang) && speak(Lg.alphabet[+b.dataset.i][2], lang));
-  app.querySelectorAll('[data-g]').forEach(a => a.onclick = e => { e.preventDefault(); alphaPart(app, lang, +a.dataset.g); });
   app.querySelector('[data-quiz]').onclick = () => alphaQuiz(app, lang);
 }
 
-function alphaPart(app, lang, g) {
+export function alphaPartView(app, lang, g) {
+  g = +g; if (!alphaParts(lang)[g]) return go(`alphabet-${lang}`);
+  const key = `alpha-${lang}-${g}`;
+  askResume(app, key, ss => alphaPart(app, lang, g, ss));
+}
+function alphaPart(app, lang, g, resume = null) {
   const Lg = LANGS[lang], pt = alphaParts(lang)[g], all = Lg.alphabet, canS = canSpeak(lang);
   const steps = [];
   pt.forEach(a => steps.push({ k: 'intro', a }));
   shuffle(pt).forEach(a => steps.push({ k: 'sound', a, opts: shuffle([a, ...sample(all.filter(x => x !== a && x[1] !== a[1]), 3)]) }));
   shuffle(pt).forEach(a => steps.push({ k: 'letter', a, opts: shuffle([a, ...sample(all.filter(x => x !== a), 3)]) }));
   shuffle(pt).slice(0, 3).forEach(a => steps.push({ k: 'read', a, opts: shuffle([a, ...sample(all.filter(x => x !== a && x[2] !== a[2]), 3)]) }));
-  let i = 0, ok = 0, total = steps.filter(s => s.k !== 'intro').length;
+  let i = 0, ok = 0;
+  const all_ = all, key = `alpha-${lang}-${g}`;
+  if (resume) { // חזרה בדיוק לאותה שאלה
+    steps.length = 0; resume.seq.forEach(x => steps.push({ k: x.k, a: all_[x.a], opts: x.opts ? x.opts.map(n => all_[n]) : undefined }));
+    i = resume.i; ok = resume.ok || 0;
+  }
+  const total = steps.filter(s => s.k !== 'intro').length;
+  const persist = () => { try { localStorage.setItem('lingoheb-session', JSON.stringify({ key, ts: Date.now(), i, ok, seq: steps.map(s => ({ k: s.k, a: all_.indexOf(s.a), opts: s.opts ? s.opts.map(o => all_.indexOf(o)) : undefined })) })); } catch { } };
   const draw = () => {
+    if (i < steps.length) persist();
     if (i >= steps.length) {
+      clearSession();
       const score = Math.round(ok / total * 100), ls = LS(lang); ls.alphaParts = ls.alphaParts || {}; ls.alphaParts[g] = Math.max(score, ls.alphaParts[g] || 0); ls.started = true;
-      addXP(5 + ok); save();
+      addXP(5 + ok); save(); checkRewards();
       const more = g + 1 < alphaParts(lang).length;
       return resultScreen(app, { title: `חלק ${g + 1} באלפבית הושלם`, score, correct: ok, total, xp: 5 + ok, lang,
-        onAgain: () => alphaPart(app, lang, g), next: more ? null : `#lesson-${lang}-1-0`, onNext: more ? () => alphaPart(app, lang, g + 1) : null,
+        onAgain: () => alphaPart(app, lang, g), next: more ? `#alphapart-${lang}-${g + 1}` : `#lesson-${lang}-1-0`,
         nextLabel: more ? `לחלק ${g + 2}` : 'לשיעור הראשון', extra: score < 60 ? '<span class="pill warn">כדאי לחזור על החלק הזה (צריך 60%)</span>' : '' });
     }
     const st = steps[i], a = st.a;
@@ -248,7 +266,7 @@ function alphaPart(app, lang, g) {
         app.querySelector('[data-a] button').onclick = () => { i++; draw(); };
       });
     }
-    app.querySelector('[data-x]').onclick = () => alphabetView(app, lang);
+    app.querySelector('[data-x]').onclick = () => go(`alphabet-${lang}`);
   };
   draw();
 }
@@ -292,4 +310,17 @@ function askResume(app, key, start, fresh) {
       el.querySelector('[data-new]').onclick = () => { close(); clearSession(); fresh ? fresh() : start(null); };
     }
   });
+}
+
+// פעילות שנעצרה באמצע (שיעור, מבחן או חלק באלפבית) – לכפתורי "המשך מאיפה שעצרת"
+export function currentActivity(lang) {
+  let ss; try { ss = JSON.parse(localStorage.getItem('lingoheb-session') || 'null'); } catch { return null; }
+  if (!ss || !ss.key || ss.i <= 0 || Date.now() - ss.ts > 3 * 864e5) return null;
+  const [kind, l, a, b] = ss.key.split('-');
+  if (l !== lang) return null;
+  const total = ss.seq?.length || 0, at = Math.min(ss.i + 1, total);
+  if (kind === 'lesson') { const u = unitOf(l, a); return u ? { href: `#lesson-${l}-${a}-${b}`, label: `יחידה ${a} · שיעור ${+b + 1}: ${u.title}`, at, total } : null; }
+  if (kind === 'test') { const u = unitOf(l, a); return u ? { href: `#test-${l}-${a}`, label: `מבחן יחידה ${a}: ${u.title}`, at, total } : null; }
+  if (kind === 'alpha') return { href: `#alphapart-${l}-${a}`, label: `${LANGS[l].alphabetTitle} · חלק ${+a + 1}`, at, total };
+  return null;
 }

@@ -3,7 +3,8 @@ import { icon, esc, tgt, yx, confetti, sfx, pron, prLine, autoplay } from '../ui
 import { S, LS, checkAchievements } from '../core.js';
 import { ScenarioTutor } from '../tutor-engine.js';
 import { speak, canSpeak, canListen, listen, listenReason, stopSpeaking, isIOS, isStandalone } from '../speech.js';
-import { save, addXP } from '../store.js';
+import { save, addXP, bump } from '../store.js';
+import { checkRewards } from '../rewards.js';
 import { go } from '../app.js';
 
 const level = () => S().profile.tutorLevel || 'beginner';
@@ -75,7 +76,7 @@ export function talkView(app, lang, scId) {
   const finish = () => {
     const total = sc.turns.length, pct = Math.round(T.score.ok / total * 100);
     const ls = LS(lang); ls.convos++; ls.started = true; ls.convoDone = ls.convoDone || {}; ls.convoDone[sc.id] = Math.max(pct, ls.convoDone[sc.id] || 0);
-    const xp = 8 + T.score.ok * 2; addXP(xp); checkAchievements(); if (pct >= 80) confetti();
+    const xp = 8 + T.score.ok * 2; addXP(xp); bump('convos'); checkAchievements(); checkRewards(); if (pct >= 80) confetti();
     app.querySelector('[data-comp]').innerHTML = `<div class="card stack"><h3>השיחה הסתיימה · ${pct}% תשובות טובות · +${xp} XP</h3>
       ${T.learned.length ? `<div><span class="muted small">מילים חדשות מהשיחה:</span> ${T.learned.map(w => `${tgt(w.t, lang)} (${esc(w.h)})`).join(' · ')}</div>` : ''}
       <div class="row"><a class="btn" href="#tutor">לתרחיש אחר</a><button class="btn primary" data-again>שוב</button></div></div>`;

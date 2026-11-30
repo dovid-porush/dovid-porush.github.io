@@ -5,9 +5,10 @@ import { dayRec, today, save } from '../store.js';
 import * as srs from '../srs.js';
 import { speak, canSpeak } from '../speech.js';
 import { go } from '../app.js';
-import { alphaDone } from './learn.js';
+import { alphaDone, currentActivity } from './learn.js';
 import { cloudReady, user } from '../sync.js';
 import { accountModal } from './account.js';
+import { levelInfo, questRows, questProgress, buyFreeze, FREEZE_PRICE, FREEZE_MAX, checkRewards } from '../rewards.js';
 
 const greet = () => { const h = new Date().getHours(); return h < 5 ? 'לילה טוב' : h < 12 ? 'בוקר טוב' : h < 17 ? 'צהריים טובים' : h < 21 ? 'ערב טוב' : 'לילה טוב'; };
 const needAlpha = lang => !alphaDone(lang) && !LS(lang).skipAlpha && !Object.keys(LS(lang).lessons).length;
@@ -33,7 +34,7 @@ export default function home(app) {
   const nx = nextLesson(lang), dr = dayRec(), goal = s.profile.dailyGoal;
   const due = srs.dueKeys(lang).length;
   const pct = Math.min(100, Math.round((dr.xp / goal) * 100));
-  const alpha = needAlpha(lang);
+  const alpha = needAlpha(lang), ca = currentActivity(lang);
   const unitP = nx && nx.li !== 'test' ? { done: nx.li, total: nx.unit.lessons.length } : null;
   const tasks = [
     { done: dr.lessons >= 1, text: 'להשלים שיעור אחד', href: nextHref(lang, nx) },
@@ -44,6 +45,8 @@ export default function home(app) {
   const maxW = Math.max(10, ...week.map(x => x.xp));
   const w = wordOfDay(lang), na = nextAch(lang);
   const showTips = !s.profile.tipsDone && totalLessons() < 2;
+  const lv = levelInfo(ls.xp || 0), qp = questProgress(lang), qDone = qp.filter(q => q.done).length;
+  const atRisk = new Date().getHours() >= 17 && currentStreak() > 0 && !dr.xp;
 
   app.innerHTML = `<div class="stack">
     <div class="page-head"><h1>${greet()}${s.profile.name ? ', ' + esc(s.profile.name) : ''}</h1>
@@ -51,17 +54,19 @@ export default function home(app) {
 
     ${cloudReady() && !user() ? `<div class="card row" style="justify-content:space-between;border-color:var(--accent)"><div class="row" style="flex-wrap:nowrap"><span class="gi" style="width:46px;height:46px;border-radius:14px;display:grid;place-items:center;background:color-mix(in srgb,var(--accent) 14%,transparent);color:var(--accent);flex:none">${icon('cloud')}</span><div><h3>שמור את ההתקדמות בענן</h3><p class="muted small">התחבר ותוכל ללמוד מהפלאפון ומהמחשב.</p></div></div><button class="btn primary" data-acc-home>כניסה</button></div>` : ''}
 
+    ${atRisk ? `<a class="card risk" href="${ca ? ca.href : nextHref(lang, nx)}"><span class="risk-ic">${icon('flame')}</span><div><b>הרצף של ${currentStreak()} ימים בסכנה!</b><div class="small">עוד לא למדת היום ${Lg.name}. שיעור קצר אחד שומר על הרצף.${s.freezes ? ' (יש לך הקפאה שתגן עליו אם תפספס)' : ''}</div></div>${icon('chev')}</a>` : ''}
     ${showTips ? `<div class="widget tips"><div class="spread"><h3>איך מתחילים? 3 צעדים</h3><button class="btn sm ghost" data-tips-x>הבנתי</button></div>
       <ol><li><b>אותיות:</b> אם השפה חדשה לך – מתחילים ב"שלב 0" ולומדים לקרוא.</li><li><b>שיעור:</b> כל שיעור מלמד כ-7 מילים חדשות, מתרגל אותן ומסתיים במבחן קצר (כ-10 דקות).</li><li><b>חזרה:</b> המערכת מזכירה לחזור על כל מילה בדיוק כשצריך – ב"חזרה חכמה".</li></ol></div>` : ''}
 
     <div class="dash">
       <div class="card hero-main stack w-8">
         <span class="hero-glyph" aria-hidden="true">${GLYPH[lang]}</span>
-        <div class="row"><span class="pill" style="background:rgba(255,255,255,.2);color:#fff">${Lg.name}</span><span class="small muted">${Math.round(langProgress(lang) * 100)}% מהקורס</span></div>
-        <h2 style="font-size:25px;max-width:24ch">${esc(alpha ? 'שלב 0: ' + Lg.alphabetTitle : nextLabel(nx))}</h2>
+        <div class="row"><span class="pill" style="background:rgba(255,255,255,.22);color:#fff">${Lg.name}</span><span class="pill" style="background:rgba(255,255,255,.22);color:#fff">רמה ${lv.level}</span><span class="small muted">${Math.round(langProgress(lang) * 100)}% מהקורס</span></div>
+        ${ca ? `<div class="small" style="font-weight:600">${icon('clock')} עצרת באמצע – שאלה ${ca.at} מתוך ${ca.total}</div>` : ''}
+        <h2 style="font-size:25px;max-width:24ch">${esc(ca ? ca.label : alpha ? 'שלב 0: ' + Lg.alphabetTitle : nextLabel(nx))}</h2>
         ${unitP && !alpha ? `<div><div class="small muted">שיעור ${unitP.done + 1} מתוך ${unitP.total} ביחידה</div><div class="bar" style="max-width:260px;margin-top:6px"><i style="width:${unitP.done / unitP.total * 100}%"></i></div></div>` : `<p class="muted small">${alpha ? 'מתחילים בלימוד האותיות – כמה חלקים קצרים.' : ''}</p>`}
         <div class="row" style="margin-top:auto">
-          <a class="btn btn-light" href="${nextHref(lang, nx)}">${icon('play')} ${ls.started ? 'המשך ללמוד' : 'בוא נתחיל'}</a>
+          <a class="btn" href="${ca ? ca.href : nextHref(lang, nx)}">${icon('play')} ${ca ? 'המשך מאיפה שעצרתי' : ls.started ? 'המשך ללמוד' : 'בוא נתחיל'}</a>
           ${!ls.started && ls.placement == null ? `<a class="btn ghost" style="background:transparent;color:#fff;border:1.5px solid rgba(255,255,255,.6);box-shadow:none" href="#placement-${lang}">כבר יודע קצת? מבחן רמה</a>` : ''}
         </div>
       </div>
@@ -70,7 +75,20 @@ export default function home(app) {
         <div class="widget-title">${icon('target')} יעד יומי · ${Lg.name}</div>
         <div class="row" style="flex-wrap:nowrap;gap:16px"><div class="ring" style="--p:${pct}"><div>${dr.xp}<br><span class="small muted" style="font-weight:400">/${goal} XP</span></div></div>
           <p class="muted small">${pct >= 100 ? 'השלמת את היעד היומי!' : `עוד ${Math.max(0, goal - dr.xp)} XP ליעד של היום.`}</p></div>
-        <div>${tasks.map(t => `<a class="task" href="${t.href}" style="text-decoration:none;color:inherit"><span class="check ${t.done ? 'done' : ''}">${t.done ? icon('check') : ''}</span><span style="flex:1">${esc(t.text)}</span>${icon('chev', 'muted')}</a>`).join('')}</div>
+        <div class="level-row"><span class="lvl-badge">${lv.level}</span><div style="flex:1"><div class="small"><b>רמה ${lv.level}</b> · עוד ${lv.toNext} XP לרמה ${lv.level + 1}</div><div class="bar"><i style="width:${lv.pct}%"></i></div></div></div>
+      </div>
+
+      <div class="widget w-8" data-tour="quests">
+        <div class="widget-title">${icon('gem')} משימות היום · ${Lg.name} <span class="pill ${qDone === 3 ? 'ok' : 'acc'}" style="margin-inline-start:auto">${qDone}/3</span></div>
+        ${questRows(lang)}
+        <div class="muted small">המשימות מתחלפות כל יום. כל משימה נותנת יהלומים, וכל השלוש – בונוס.</div>
+      </div>
+
+      <div class="widget w-4 gem-widget">
+        <div class="widget-title">${icon('gem')} היהלומים שלך</div>
+        <div class="gem-count">${icon('gem')}<b>${s.gems || 0}</b></div>
+        <div class="freeze"><span class="fz-ic">${icon('shield')}</span><div style="flex:1"><b>הקפאת רצף</b><div class="muted small">שומרת על הרצף אם תפספס יום. יש לך ${s.freezes || 0}/${FREEZE_MAX}</div></div></div>
+        <button class="btn sm ${(s.gems || 0) >= FREEZE_PRICE && (s.freezes || 0) < FREEZE_MAX ? 'primary' : ''}" data-freeze>קנה ב-${FREEZE_PRICE} ${icon('gem')}</button>
       </div>
 
       <div class="widget w-6">
@@ -120,5 +138,7 @@ export default function home(app) {
   const ah = app.querySelector('[data-acc-home]'); if (ah) ah.onclick = () => accountModal(() => home(app));
   const tx = app.querySelector('[data-tips-x]'); if (tx) tx.onclick = () => { s.profile.tipsDone = true; s.profileAt = Date.now(); save(); home(app); };
   const wb = app.querySelector('[data-wotd]'); if (wb) wb.onclick = () => speak(w, lang, { btn: wb });
+  const fz = app.querySelector('[data-freeze]'); if (fz) fz.onclick = () => { if (buyFreeze()) home(app); };
+  checkRewards(lang);
   const wa = app.querySelector('[data-wotd-add]'); if (wa) wa.onclick = () => { srs.markReview(w.key); toast('המילה נוספה לחזרה החכמה'); };
 }

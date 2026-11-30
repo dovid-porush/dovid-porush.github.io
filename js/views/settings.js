@@ -6,6 +6,7 @@ import { speak, voiceFor, speechSupport, canListen, listen, listenReason, isIOS,
 import { applyTheme, drawTop, route } from '../app.js';
 import { accountCard, bindAccountCard } from './account.js';
 import { isAdminCached } from '../membership.js';
+import { reminderICS, googleCalLink } from '../rewards.js';
 
 export default function settingsView(app) {
   const p = S().profile, touch = () => { S().profileAt = Date.now(); save(); }, sup = speechSupport();
@@ -24,6 +25,12 @@ export default function settingsView(app) {
       <div class="spread"><span>הגייה ביידיש<br><span class="muted small">חב"ד וירושלים: gut, vos · חסידי הונגריה: git, vus</span></span><div class="seg">${[['std', 'חב"ד / ירושלים'], ['hasidic', 'חסידית-הונגרית']].map(([k, t]) => `<button class="${(p.yiDialect || 'std') === k ? 'on' : ''}" data-dia="${k}">${t}</button>`).join('')}</div></div>
       <label class="switch"><span>ניקוד ביידיש<br><span class="muted small">ניקוד בסגנון YIVO (אַ, אָ, ײַ, פֿ) על הכתיב החסידי. מילים מלשון הקודש נשארות בלי ניקוד, כמו בדפוס.</span></span><input type="checkbox" data-nikud ${p.yiNikud !== false ? 'checked' : ''}></label>
       <label class="switch"><span>צלילים בתשובה<br><span class="muted small">צליל קצר לתשובה נכונה ולתשובה שגויה</span></span><input type="checkbox" data-sfx ${p.sfx !== false ? 'checked' : ''}></label>
+    </div>
+    <div class="card stack"><h2>${icon('bell')} תזכורת יומית</h2>
+      <p class="muted small">הדרך הכי טובה להתמיד: תזכורת קבועה בטלפון בשעה שנוחה לך. התזכורת נכנסת ליומן ומופיעה כל יום.</p>
+      <label class="field" style="max-width:200px">שעה<input type="time" data-rtime value="${esc(p.remindAt || '20:00')}" style="min-height:48px;border-radius:12px;border:0;background:var(--card2);padding:0 12px;font-size:16px"></label>
+      <div class="row"><button class="btn primary" data-ics>${icon('bell')} הוסף ליומן (אייפון)</button><a class="btn" data-gcal href="#" target="_blank" rel="noopener">Google Calendar</a></div>
+      <p class="muted small">באייפון: אחרי הלחיצה בחר "הוסף הכול" כדי לשמור את התזכורת ביומן.</p>
     </div>
     <div class="card stack"><h2>קול ודיבור</h2>
       <label class="switch"><span>השמעה אוטומטית<br><span class="muted small">כבוי: הקול נשמע רק כשלוחצים על כפתור הרמקול. דלוק: מילים ומשפטים מושמעים מעצמם.</span></span><input type="checkbox" data-auto ${p.autoplay ? 'checked' : ''}></label>
@@ -63,6 +70,12 @@ export default function settingsView(app) {
   $('[data-rate]').oninput = e => { p.rate = +e.target.value; $('[data-rv]').textContent = p.rate; touch(); };
   $('[data-yi]').onchange = e => { p.yiVoice = e.target.checked; touch(); settingsView(app); };
   app.querySelectorAll('[data-dia]').forEach(b => b.onclick = () => { p.yiDialect = b.dataset.dia; touch(); settingsView(app); });
+  const rt = $('[data-rtime]'), gc = $('[data-gcal]');
+  const upd = () => { gc.href = googleCalLink(rt.value || '20:00'); };
+  rt.onchange = () => { p.remindAt = rt.value; touch(); upd(); }; upd();
+  $('[data-ics]').onclick = () => {
+    try { const blob = new Blob([reminderICS(rt.value || '20:00')], { type: 'text/calendar' }); const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'lingoheb-reminder.ics'; document.body.appendChild(a); a.click(); a.remove(); toast('פותח את היומן…'); } catch { toast('לא ניתן ליצור תזכורת בדפדפן הזה'); }
+  };
   $('[data-auto]').onchange = e => { p.autoplay = e.target.checked; touch(); };
   $('[data-nikud]').onchange = e => { p.yiNikud = e.target.checked; touch(); };
   $('[data-sfx]').onchange = e => { p.sfx = e.target.checked; touch(); };

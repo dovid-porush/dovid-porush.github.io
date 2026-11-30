@@ -4,7 +4,7 @@ import { icon, esc, tgt, yx, sfx, pron, prLine, autoplay, shuffle, sample, pick,
 import { speak, canSpeak, canListen, listen, listenReason } from './speech.js';
 import { judgeTyped, variants, similarity, normalize, tokens, missingWords } from './text.js';
 import * as srs from './srs.js';
-import { store, recordAnswer } from './store.js';
+import { store, recordAnswer, setMax } from './store.js';
 
 const KIND = {
   intro: 'מילה חדשה', mc_t2h: 'מה הפירוש?', mc_h2t: 'בחר את התרגום', listen: 'תרגול האזנה', match: 'התאמת זוגות',
@@ -145,6 +145,7 @@ export class Player {
     this.fb = this.el.querySelector('[data-fb]');
     this.actions = this.el.querySelector('[data-actions]');
     this['r_' + ex.type](ex);
+    this.showCombo();
     window.scrollTo({ top: 0 });
   }
   speakBtn(item, big = false) {
@@ -162,6 +163,7 @@ export class Player {
     const k = keyOf(ex);
     if (k) srs.review(k, q ?? (ok ? 4 : 1));
     recordAnswer(ok); sfx(ok);
+    if (ex.type !== 'intro') { this.combo = ok ? (this.combo || 0) + 1 : 0; this.maxCombo = Math.max(this.maxCombo || 0, this.combo); setMax('combo', this.combo); this.showCombo(); }
     if (!this.retried.has(ex)) this.results.push(ok);
     if (!ok) {
       this.mistakes.push(ex);
@@ -179,6 +181,12 @@ export class Player {
     if (ex.w && canSpeak(this.lang) && autoplay()) speak(ex.w, this.lang);
   }
   next() { this.i++; this.render(); }
+  showCombo() {
+    const top = this.el.querySelector('.player-top'); if (!top) return;
+    let c = top.querySelector('.combo'); if (!c) { c = document.createElement('span'); c.className = 'combo'; top.appendChild(c); }
+    c.innerHTML = this.combo >= 3 ? `${icon('flame')}${this.combo}` : ''; c.hidden = this.combo < 3;
+    if (this.combo >= 3 && this.combo % 5 === 0) { c.classList.remove('pop'); void c.offsetWidth; c.classList.add('pop'); }
+  }
   wordExplain(w) {
     let s = `${tgt(w.t, this.lang)} = ${esc(w.h)}`;
     if (w.p && store.state.profile.showPron) s += ` <span class="muted">(<bdi>${esc(w.p)}</bdi>)</span>`;
@@ -376,7 +384,7 @@ export class Player {
     if (this.saveKey) clearSession();
     const total = this.results.length, correct = this.results.filter(Boolean).length;
     const score = total ? Math.round((correct / total) * 100) : 100;
-    this.onFinish && this.onFinish({ score, correct, total, mistakes: this.mistakes, secs: Math.round((Date.now() - this.started) / 1000) });
+    this.onFinish && this.onFinish({ score, correct, total, maxCombo: this.maxCombo || 0, mistakes: this.mistakes, secs: Math.round((Date.now() - this.started) / 1000) });
   }
 }
 

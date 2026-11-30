@@ -93,7 +93,9 @@ export function merge(a, b) {
   m.streak = (sb.last || '') > (sa.last || '') ? { ...sb } : (sb.last === sa.last ? { ...sa, count: Math.max(sa.count || 0, sb.count || 0) } : { ...sa });
   m.streak.best = Math.max(sa.best || 0, sb.best || 0, m.streak.count || 0);
   // ימים
-  const mx = (x, r) => ({ xp: Math.max(x.xp || 0, r.xp || 0), secs: Math.max(x.secs || 0, r.secs || 0), lessons: Math.max(x.lessons || 0, r.lessons || 0), correct: Math.max(x.correct || 0, r.correct || 0), wrong: Math.max(x.wrong || 0, r.wrong || 0) });
+  // מיזוג רשומת יום: מספרים לפי המקסימום, רשימות (משימות שנאספו) כאיחוד, דגלים לפי "או"
+  const mx = (x, r) => { const o = {}; for (const k of new Set([...Object.keys(x), ...Object.keys(r)])) { if (k === 'byLang') continue; const u = x[k], v = r[k];
+    o[k] = Array.isArray(u) || Array.isArray(v) ? [...new Set([...(u || []), ...(v || [])])] : (typeof u === 'boolean' || typeof v === 'boolean') ? !!(u || v) : Math.max(u || 0, v || 0); } return o; };
   m.days = JSON.parse(JSON.stringify(a.days || {}));
   for (const [d, r] of Object.entries(b.days || {})) {
     const x = m.days[d];
@@ -117,6 +119,7 @@ export function merge(a, b) {
     r.alphabet = Math.max(x.alphabet || 0, y.alphabet || 0);
     r.xp = Math.max(x.xp || 0, y.xp || 0);
     r.raceBest = Math.max(x.raceBest || 0, y.raceBest || 0);
+    r.lvlShown = Math.max(x.lvlShown || 0, y.lvlShown || 0);
     r.quizDay = [x.quizDay || '', y.quizDay || ''].sort().pop() || null;
     const sx = x.streak || {}, sy = y.streak || {};
     r.streak = (sy.last || '') > (sx.last || '') ? { ...sy } : (sy.last === sx.last ? { ...sx, count: Math.max(sx.count || 0, sy.count || 0) } : { ...sx });
@@ -134,6 +137,10 @@ export function merge(a, b) {
     const lx = x.last, ly = y.last; r.last = lx && ly ? ((r.lessons[`${ly.unit}-${ly.li}`]?.at || 0) > (r.lessons[`${lx.unit}-${lx.li}`]?.at || 0) ? ly : lx) : (lx || ly || null);
   }
   m.achievements = { ...(b.achievements || {}), ...(a.achievements || {}) };
+  // ארנק (יהלומים והקפאות): הגרסה שהשתנתה אחרונה; המתנה היומית – התאריך המאוחר
+  const wb = (b.walletAt || 0) > (a.walletAt || 0) ? b : a;
+  m.gems = wb.gems || 0; m.freezes = wb.freezes || 0; m.walletAt = Math.max(a.walletAt || 0, b.walletAt || 0);
+  m.chestDay = [a.chestDay || '', b.chestDay || ''].sort().pop() || null;
   const ga = a.games || {}, gb = b.games || {};
   m.games = { quizDay: [ga.quizDay || '', gb.quizDay || ''].sort().pop() || null, raceBest: Math.max(ga.raceBest || 0, gb.raceBest || 0), played: Math.max(ga.played || 0, gb.played || 0) };
   return m;

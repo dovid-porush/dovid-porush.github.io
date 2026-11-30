@@ -4,7 +4,8 @@ import { S, LS, checkAchievements } from '../core.js';
 import { Player, gen } from '../exercises.js';
 import * as srs from '../srs.js';
 import { speak, canSpeak, canListen, listenReason } from '../speech.js';
-import { save, addXP, today, recordAnswer } from '../store.js';
+import { save, addXP, today, recordAnswer, bump } from '../store.js';
+import { checkRewards } from '../rewards.js';
 import { go } from '../app.js';
 import { resultScreen } from './learn.js';
 
@@ -47,7 +48,7 @@ export function gamesView(app) {
 export function gameView(app, id) {
   const lang = S().activeLang, P = pool(lang), g = GAMES.find(x => x.id === id);
   if (!g) return go('games');
-  const done = (r, xp, extra = '') => { addXP(xp); S().games.played++; save(); checkAchievements(); resultScreen(app, { title: g.title, ...r, xp, lang, again: `#game-${id}`, next: '#games', nextLabel: 'למשחקים', extra }); };
+  const done = (r, xp, extra = '') => { addXP(xp); bump('games'); S().games.played++; save(); checkAchievements(); checkRewards(); resultScreen(app, { title: g.title, ...r, xp, lang, again: `#game-${id}`, next: '#games', nextLabel: 'למשחקים', extra }); };
   const run = (seq, after) => new Player(app, { lang, seq: seq.filter(Boolean), retry: false, onExit: () => go('games'), onFinish: after });
 
   if (id === 'daily') {

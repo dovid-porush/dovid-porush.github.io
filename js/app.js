@@ -5,7 +5,7 @@ import { icon, esc, $, modal, toast } from './ui.js';
 import { stopSpeaking } from './speech.js';
 import { S, setLang, currentStreak, checkAchievements } from './core.js';
 import home from './views/home.js';
-import { learnView, unitView, lessonView, testView, placementView, alphabetView } from './views/learn.js';
+import { learnView, unitView, lessonView, testView, placementView, alphabetView, alphaPartView } from './views/learn.js';
 import { vocabView, reviewView } from './views/vocab.js';
 import { tutorView, talkView } from './views/tutor.js';
 import { gamesView, gameView } from './views/games.js';
@@ -15,6 +15,9 @@ import { cloudReady, user, syncNow, onSyncChange, status, hasPending } from './s
 import { accountModal, syncLabel } from './views/account.js';
 import { getMember, createMember, cachedMember, accessOf, checkAdmin, isAdminCached, activateWithCode, pushSummary } from './membership.js';
 import adminView from './views/admin.js';
+import helpView from './views/help.js';
+import { startTour } from './tour.js';
+import { applyFreezes, dailyChest } from './rewards.js';
 import { signOut } from './sync.js';
 
 const NAV = [
@@ -25,14 +28,14 @@ const ROUTES = [
   [/^home$/, () => home], [/^learn$/, () => learnView],
   [/^unit-(ru|en|yi)-(\d+)$/, () => unitView], [/^lesson-(ru|en|yi)-(\d+)-(\d+)$/, () => lessonView],
   [/^test-(ru|en|yi)-(\d+)$/, () => testView], [/^placement-(ru|en|yi)$/, () => placementView],
-  [/^alphabet-(ru|en|yi)$/, () => alphabetView], [/^vocab$/, () => vocabView], [/^review$/, () => reviewView],
+  [/^alphabet-(ru|en|yi)$/, () => alphabetView], [/^alphapart-(ru|en|yi)-(\d+)$/, () => alphaPartView], [/^vocab$/, () => vocabView], [/^review$/, () => reviewView],
   [/^tutor$/, () => tutorView], [/^talk-(ru|en|yi)-([a-z]+)$/, () => talkView],
   [/^games$/, () => gamesView], [/^game-([a-z0-9]+)$/, () => gameView],
-  [/^stats$/, () => statsView], [/^settings$/, () => settingsView], [/^admin$/, () => adminView]
+  [/^stats$/, () => statsView], [/^settings$/, () => settingsView], [/^admin$/, () => adminView], [/^help$/, () => helpView]
 ];
 export const go = name => { if (location.hash.slice(1) === name) route(); else location.hash = name; };
 
-function section(name) { const m = NAV.find(n => name.startsWith(n[0])); if (name.startsWith('unit') || name.startsWith('lesson') || name.startsWith('test') || name.startsWith('placement') || name.startsWith('alphabet')) return 'learn'; if (name === 'review') return 'vocab'; if (name.startsWith('talk')) return 'tutor'; if (name.startsWith('game')) return 'games'; return m ? m[0] : ''; }
+function section(name) { const m = NAV.find(n => name.startsWith(n[0])); if (name.startsWith('unit') || name.startsWith('lesson') || name.startsWith('test') || name.startsWith('placement') || name.startsWith('alpha')) return 'learn'; if (name === 'review') return 'vocab'; if (name.startsWith('talk')) return 'tutor'; if (name.startsWith('game')) return 'games'; return m ? m[0] : ''; }
 
 function drawNav(cur) {
   const sec = section(cur);
@@ -49,8 +52,10 @@ export function drawTop() {
       <button class="chip" data-lang aria-label="החלף שפה"><b style="color:var(--accent)">${GLYPH[lang]}</b> ${LANGS[lang].name}</button>
       ${cloudReady() ? `<button class="chip" data-cloud title="${syncLabel()}" aria-label="${syncLabel()}" style="color:${!user() ? 'var(--muted)' : status.state === 'error' ? 'var(--bad)' : status.state === 'ok' ? 'var(--ok)' : 'var(--muted)'}">${icon('cloud')}<span class="hide-sm">${user() ? (status.state === 'syncing' ? 'מסנכרן' : status.state === 'error' ? 'שגיאה' : 'מסונכרן') : 'התחבר'}</span></button>` : ''}
       <span class="chip streak-chip" title="רצף ימים ב${LANGS[lang].name}">${icon('flame')}${currentStreak(lang)}</span>
+      <span class="chip gem-chip" title="יהלומים">${icon('gem')}${s.gems || 0}</span>
       <span class="chip hide-sm" title="נקודות ניסיון ב${LANGS[lang].name}">${icon('star')}${s.langs[lang].xp || 0}</span>
-      <a class="icon-btn" href="#settings" aria-label="הגדרות">${icon('settings')}</a>
+      <a class="icon-btn" href="#help" data-help aria-label="עזרה">${icon('help')}</a>
+      <a class="icon-btn hide-sm" href="#settings" aria-label="הגדרות">${icon('settings')}</a>
     </div>`;
   $('#topbar [data-lang]').onclick = langPicker;
   const cl = $('#topbar [data-cloud]'); if (cl) cl.onclick = () => user() ? go('settings') : accountModal(() => route());
@@ -96,7 +101,7 @@ function onboarding() {
     onMount: (el, close) => { const lg = el.querySelector('[data-login]'); if (lg) lg.onclick = () => { close(); accountModal(() => { if (!S().profile.onboarded) { S().profile.onboarded = true; save(); } route(); }); }; el.querySelectorAll('[data-l]').forEach(b => b.onclick = () => {
       const nm = el.querySelector('[data-name]').value.trim().slice(0, 30); if (nm) S().profile.name = nm;
       S().profile.onboarded = true; S().profileAt = Date.now(); setLang(b.dataset.l); save(); close();
-      go('learn');
+      go('home'); if (!S().profile.tourDone && !localStorage.getItem('lingoheb-qa')) setTimeout(startTour, 700);
     }); }
   });
 }
@@ -121,7 +126,7 @@ addEventListener('focus', pullIfChanged);
 addEventListener('pageshow', pullIfChanged);
 setInterval(pullIfChanged, 60e3);
 // לא מרעננים מסך באמצע שיעור, מבחן, משחק או שיחה
-const safeToRerender = () => !/^(lesson|test|game-|talk|review|placement)/.test(location.hash.slice(1)) && document.getElementById('overlay').hidden;
+const safeToRerender = () => !/^(lesson|test|game-|talk|review|placement|alphapart)/.test(location.hash.slice(1)) && document.getElementById('overlay').hidden;
 
 // ---------- שער כניסה: משתמש ואישור מנוי ----------
 let gated = null;
@@ -189,8 +194,13 @@ async function gateCheck(rerender = false) {
   addEventListener('hashchange', route);
   const open = await gateCheck();
   if (!open) { addEventListener('hashchange', () => gated && showGate(gated)); return; }
+  applyFreezes();
   route();
   checkAchievements();
+  const qa = (() => { try { return localStorage.getItem('lingoheb-qa'); } catch { return null; } })();
+  // משתמש קיים שעוד לא ראה את הסיור – מציגים אותו פעם אחת במסך הבית
+  if (!qa && S().profile.onboarded && !S().profile.tourDone) setTimeout(() => { if (!gated && $('#overlay').hidden && /^(home)?$/.test(location.hash.slice(1))) startTour(); }, 1200);
+  if (!qa) setTimeout(() => { if (!gated && $('#overlay').hidden && !/^(lesson|test|alphapart|game-|talk|review)/.test(location.hash.slice(1))) dailyChest(); }, 900);
   onSyncChange(() => { if (!gated && !document.querySelector('#topbar input')) drawTop(); });
   if (user()) { const changed = await syncNow(); pushSummary(true); if (changed && safeToRerender()) { applyTheme(); document.documentElement.dataset.lang = S().activeLang; route(); } }
   if (!S().profile.onboarded) onboarding();

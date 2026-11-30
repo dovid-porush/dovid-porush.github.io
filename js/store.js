@@ -10,7 +10,7 @@ const langState = () => ({ started: false, placement: null, unlocked: 1, lessons
 export function freshState() {
   return {
     version: VERSION, created: Date.now(),
-    profile: { name: '', theme: 'dark', rate: 0.9, showPron: true, yiNikud: true, autoplay: false, yiDialect: 'std', yiVoice: true, sfx: true, dailyGoal: 30, onboarded: false },
+    profile: { name: '', theme: 'auto', rate: 0.9, showPron: true, yiNikud: true, autoplay: false, yiDialect: 'std', yiVoice: true, sfx: true, dailyGoal: 30, onboarded: false },
     activeLang: 'ru', xp: 0,
     streak: { count: 0, last: null, best: 0 },
     days: {}, // 'YYYY-MM-DD': {xp, secs, lessons, correct, wrong}
@@ -31,7 +31,8 @@ function migrate(s) {
   s.games = Object.assign(freshState().games, s.games);
   for (const l of ['ru', 'en', 'yi']) s.langs[l].streak = Object.assign({ count: 0, last: null, best: 0 }, s.langs[l].streak);
   if (!s.perLang) splitPerLanguage(s);
-  if (!s.profile.themeV3) { if (s.profile.theme === 'auto') s.profile.theme = 'dark'; s.profile.themeV3 = true; }
+  // עיצוב Apple: חוזרים להתאמה אוטומטית למכשיר (מי שעבר אוטומטית לכהה בגרסה הקודמת)
+  if (!s.profile.themeV4) { if (s.profile.themeV3 && s.profile.theme === 'dark') s.profile.theme = 'auto'; s.profile.themeV4 = true; }
   s.version = VERSION;
   return s;
 }
@@ -86,7 +87,8 @@ export function dayAll(d = today()) {
   return s.days[d] || (s.days[d] = zeroDay());
 }
 // מוסיף ערך גם לסיכום הכללי וגם לשפה
-export function bump(field, n = 1, lang = store.state.activeLang) { dayAll()[field] += n; dayRec(today(), lang)[field] += n; }
+export function bump(field, n = 1, lang = store.state.activeLang) { const a = dayAll(), r = dayRec(today(), lang); a[field] = (a[field] || 0) + n; r[field] = (r[field] || 0) + n; }
+export function setMax(field, v, lang = store.state.activeLang) { const r = dayRec(today(), lang); if (v > (r[field] || 0)) r[field] = v; }
 
 // המרה חד-פעמית של נתונים ישנים (לפני ההפרדה לשפות): מחלקים לפי מה שנעשה בפועל בכל שפה
 function splitPerLanguage(s) {

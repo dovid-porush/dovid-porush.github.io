@@ -3,7 +3,8 @@ import { icon, esc, tgt, yx, toast, sfx, pron, prLine, autoplay } from '../ui.js
 import { S } from '../core.js';
 import * as srs from '../srs.js';
 import { speak, canSpeak } from '../speech.js';
-import { addXP, recordAnswer } from '../store.js';
+import { addXP, recordAnswer, bump } from '../store.js';
+import { checkRewards } from '../rewards.js';
 import { go } from '../app.js';
 
 let filter = 'all', query = '';
@@ -82,7 +83,7 @@ export function reviewView(app) {
   let i = 0, ok = 0;
   const draw = () => {
     if (i >= keys.length) {
-      addXP(ok + 3);
+      addXP(ok + 3); checkRewards();
       app.innerHTML = `<div class="player"><div class="result-hero"><div class="score">${ok}/${keys.length}</div><h1>החזרה הושלמה</h1><p class="muted">+${ok + 3} XP. המערכת תזמן כל מילה מחדש לפי התשובה שלך.</p></div><div class="player-actions"><a class="btn" href="#vocab">לאוצר המילים</a><a class="btn primary" href="#home">לבית</a></div></div>`;
       return;
     }
@@ -106,7 +107,7 @@ export function reviewView(app) {
         <button class="btn" data-q="3">קשה<small>בקושי</small></button>
         <button class="btn" data-q="4">טוב<small>זכרתי</small></button>
         <button class="btn ok" data-q="5">קל<small style="color:#fff">מיד</small></button></div>`;
-      app.querySelectorAll('[data-q]').forEach(b => b.onclick = () => { const q = +b.dataset.q; srs.review(w.key, q); recordAnswer(q >= 3); sfx(q >= 3); if (q >= 3) ok++; i++; draw(); });
+      app.querySelectorAll('[data-q]').forEach(b => b.onclick = () => { const q = +b.dataset.q; srs.review(w.key, q); recordAnswer(q >= 3); bump('reviews'); sfx(q >= 3); if (q >= 3) ok++; i++; draw(); });
     };
     app.querySelector('[data-flip]').onclick = show; app.querySelector('[data-show]').onclick = e => { e.stopPropagation(); show(); };
   };
