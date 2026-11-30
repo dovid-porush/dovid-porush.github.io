@@ -54,15 +54,18 @@ export function unitView(app, lang, id) {
   app.querySelectorAll('[data-s]').forEach(b => b.onclick = () => speak(b.dataset.s, lang, { btn: b }));
 }
 
-export function resultScreen(app, { title, score, correct, total, xp, mistakes = [], lang, again, next, nextLabel = 'המשך', extra = '' }) {
+export function resultScreen(app, { title, score, correct, total, xp, mistakes = [], lang, again, next, nextLabel = 'המשך', extra = '', onAgain, onNext }) {
   if (score >= 80) confetti();
   const uniq = [...new Map(mistakes.filter(m => m.w).map(m => [m.w.key, m.w])).values()];
   app.innerHTML = `<div class="player"><div class="result-hero">
       <div class="score">${score}%</div><h1>${esc(title)}</h1>
       <p class="muted">${correct} מתוך ${total} נכונות בניסיון הראשון${xp ? ` · +${xp} XP` : ''}</p>${extra}</div>
     ${uniq.length ? `<div class="card"><h3>מילים לחזרה</h3><p class="muted small">המילים האלה נוספו לחזרה החכמה.</p>${uniq.map(w => `<div class="vocab-item"><span></span><div>${tgt(w.t, lang)}<div class="muted small">${esc(w.h)}</div></div><span></span></div>`).join('')}</div>` : ''}
-    <div class="player-actions">${again ? `<a class="btn" href="${again}" data-again>שוב</a>` : ''}<a class="btn primary" href="${next}">${esc(nextLabel)}</a></div></div>`;
-  const a = app.querySelector('[data-again]'); if (a && location.hash === again) a.onclick = e => { e.preventDefault(); go(again.slice(1)); };
+    <div class="player-actions">${again || onAgain ? `<a class="btn" href="${again || '#'}" data-again>שוב</a>` : ''}<a class="btn primary" href="${next || '#'}" data-next-btn>${esc(nextLabel)}</a></div></div>`;
+  // קישור לאותה כתובת לא מפעיל מעבר – לכן מטפלים בזה ידנית
+  const bind = (el, href, fn) => { if (!el) return; el.onclick = e => { if (fn) { e.preventDefault(); fn(); } else if (href && location.hash === href) { e.preventDefault(); go(href.slice(1)); } }; };
+  bind(app.querySelector('[data-again]'), again, onAgain);
+  bind(app.querySelector('[data-next-btn]'), next, onNext);
 }
 
 export function lessonView(app, lang, uid, li) {
@@ -163,7 +166,7 @@ function runPlacement(app, lang) {
 // ---------- אלפבית: חלקים קצרים (הכרה + תרגול) ----------
 const PART = 7;
 export const alphaParts = lang => { const a = LANGS[lang].alphabet, out = []; for (let i = 0; i < a.length; i += PART) out.push(a.slice(i, i + PART)); if (out.length > 1 && out[out.length - 1].length < 4) out[out.length - 2].push(...out.pop()); return out; };
-export const alphaDone = lang => (LS(lang).alphabet || 0) >= 70 || alphaParts(lang).every((_, g) => (LS(lang).alphaParts || {})[g] >= 60);
+export const alphaDone = lang => (LS(lang).alphabet || 0) >= 70 || alphaParts(lang).every((_, g) => (LS(lang).alphaParts || {})[g] != null);
 const readHelp = (a, lang) => (a[4] || pron(a[2], lang) || '');
 
 export function alphabetView(app, lang) {
@@ -196,7 +199,9 @@ function alphaPart(app, lang, g) {
       const score = Math.round(ok / total * 100), ls = LS(lang); ls.alphaParts = ls.alphaParts || {}; ls.alphaParts[g] = Math.max(score, ls.alphaParts[g] || 0); ls.started = true;
       addXP(5 + ok); save();
       const more = g + 1 < alphaParts(lang).length;
-      return resultScreen(app, { title: `חלק ${g + 1} באלפבית הושלם`, score, correct: ok, total, xp: 5 + ok, lang, again: null, next: more ? `#alphabet-${lang}` : `#lesson-${lang}-1-0`, nextLabel: more ? 'לחלק הבא' : 'לשיעור הראשון' });
+      return resultScreen(app, { title: `חלק ${g + 1} באלפבית הושלם`, score, correct: ok, total, xp: 5 + ok, lang,
+        onAgain: () => alphaPart(app, lang, g), next: more ? null : `#lesson-${lang}-1-0`, onNext: more ? () => alphaPart(app, lang, g + 1) : null,
+        nextLabel: more ? `לחלק ${g + 2}` : 'לשיעור הראשון', extra: score < 60 ? '<span class="pill warn">כדאי לחזור על החלק הזה (צריך 60%)</span>' : '' });
     }
     const st = steps[i], a = st.a;
     const top = `<div class="player-top"><button class="icon-btn" data-x>${icon('x')}</button><div class="bar"><i style="width:${i / steps.length * 100}%"></i></div></div>`;
@@ -234,7 +239,7 @@ function alphaQuiz(app, lang) {
   const draw = () => {
     if (i >= qs.length) {
       const score = Math.round(ok / qs.length * 100); LS(lang).alphabet = Math.max(LS(lang).alphabet, score); addXP(5 + ok);
-      return resultScreen(app, { title: 'תרגול אותיות הושלם', score, correct: ok, total: qs.length, xp: 5 + ok, lang, again: null, next: `#alphabet-${lang}`, nextLabel: 'חזרה לאותיות' });
+      return resultScreen(app, { title: 'תרגול אותיות הושלם', score, correct: ok, total: qs.length, xp: 5 + ok, lang, onAgain: () => alphaQuiz(app, lang), onNext: () => alphabetView(app, lang), nextLabel: 'חזרה לאותיות' });
     }
     const q = qs[i], opts = shuffle([q, ...sample(Lg.alphabet.filter(x => x !== q), 3)]);
     app.innerHTML = `<div class="player"><div class="player-top"><button class="icon-btn" data-x>${icon('x')}</button><div class="bar"><i style="width:${i / qs.length * 100}%"></i></div></div>
