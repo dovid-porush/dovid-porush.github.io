@@ -1,5 +1,5 @@
 // Service Worker – מאפשר עבודה גם בלי אינטרנט (אחרי הביקור הראשון). נוצר אוטומטית מ-sw.template.js
-const CACHE = 'lingoheb-20261130014016';
+const CACHE = 'lingoheb-20261130020509';
 const FILES = [
  "./",
  "index.html",

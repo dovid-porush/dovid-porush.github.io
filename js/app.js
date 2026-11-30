@@ -1,5 +1,5 @@
 // LingoHeb – נקודת כניסה: טעינה, ניתוב, ניווט ומדידת זמן לימוד
-import { load, save, store, dayRec } from './store.js';
+import { load, save, store, dayRec, bump } from './store.js';
 import { LANGS, LANG_ORDER, GLYPH } from './content.js';
 import { icon, esc, $, modal, toast } from './ui.js';
 import { stopSpeaking } from './speech.js';
@@ -48,8 +48,8 @@ export function drawTop() {
     <div class="top-stats">
       <button class="chip" data-lang aria-label="החלף שפה"><b style="color:var(--accent)">${GLYPH[lang]}</b> ${LANGS[lang].name}</button>
       ${cloudReady() ? `<button class="chip" data-cloud title="${syncLabel()}" aria-label="${syncLabel()}" style="color:${!user() ? 'var(--muted)' : status.state === 'error' ? 'var(--bad)' : status.state === 'ok' ? 'var(--ok)' : 'var(--muted)'}">${icon('cloud')}<span class="hide-sm">${user() ? (status.state === 'syncing' ? 'מסנכרן' : status.state === 'error' ? 'שגיאה' : 'מסונכרן') : 'התחבר'}</span></button>` : ''}
-      <span class="chip" title="רצף ימים">${icon('flame')}${currentStreak()}</span>
-      <span class="chip hide-sm" title="נקודות ניסיון">${icon('star')}${s.xp}</span>
+      <span class="chip streak-chip" title="רצף ימים ב${LANGS[lang].name}">${icon('flame')}${currentStreak(lang)}</span>
+      <span class="chip hide-sm" title="נקודות ניסיון ב${LANGS[lang].name}">${icon('star')}${s.langs[lang].xp || 0}</span>
       <a class="icon-btn" href="#settings" aria-label="הגדרות">${icon('settings')}</a>
     </div>`;
   $('#topbar [data-lang]').onclick = langPicker;
@@ -106,10 +106,11 @@ let lastAct = Date.now(), tick = 0;
 ['pointerdown', 'keydown', 'touchstart'].forEach(e => addEventListener(e, () => lastAct = Date.now(), { passive: true }));
 setInterval(() => {
   if (document.visibilityState === 'visible' && Date.now() - lastAct < 60e3) {
-    dayRec().secs += 15; S().langs[S().activeLang].time += 15;
+    bump('secs', 15); S().langs[S().activeLang].time += 15;
     tick = (tick + 1) % 8; save(false, tick !== 0); // סנכרון ענן של זמן הלימוד רק פעם בשתי דקות
   }
 }, 15e3);
+document.addEventListener('lingoheb-lang', () => drawNav(location.hash.slice(1) || 'home'));
 addEventListener('scroll', () => $('#topbar')?.classList.toggle('scrolled', scrollY > 4), { passive: true });
 addEventListener('visibilitychange', async () => {
   if (document.visibilityState === 'hidden') { save(true); if (user() && hasPending()) syncNow(); return; }

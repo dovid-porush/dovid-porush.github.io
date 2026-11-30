@@ -1,6 +1,6 @@
 import { LANGS, LANG_ORDER, GLYPH } from '../content.js';
 import { icon, esc, tgt, pron, prLine, toast } from '../ui.js';
-import { S, L, LS, langProgress, nextLesson, studiedCount, currentStreak, setLang, ACH, totalLessons } from '../core.js';
+import { S, L, LS, langProgress, nextLesson, studiedCount, currentStreak, setLang, ACH, totalLessons, hasAch } from '../core.js';
 import { dayRec, today, save } from '../store.js';
 import * as srs from '../srs.js';
 import { speak, canSpeak } from '../speech.js';
@@ -21,12 +21,11 @@ function wordOfDay(lang) {
   const d = today().replace(/-/g, ''), seed = [...(d + lang)].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7);
   return open[seed % open.length];
 }
-// ההישג הבא וההתקדמות אליו
-function nextAch() {
-  const s = S(), lessons = totalLessons(), words = LANG_ORDER.reduce((a, l) => a + studiedCount(l), 0);
-  const goals = [['first', lessons, 1], ['five', lessons, 5], ['w50', words, 50], ['twenty', lessons, 20], ['w150', words, 150], ['xp500', s.xp, 500], ['w400', words, 400]];
-  for (const [id, cur, goal] of goals) if (!s.achievements[id]) { const a = ACH.find(x => x.id === id); return { a, cur: Math.min(cur, goal), goal }; }
-  return null;
+// ההישג הבא בשפה הפעילה וההתקדמות אליו
+function nextAch(lang) {
+  const s = S(); let best = null;
+  for (const a of ACH) if (!hasAch(lang, a.id)) { const cur = Math.min(a.cur(s, lang), a.goal), r = cur / a.goal; if (!best || r > best.r) best = { a, cur, goal: a.goal, r }; }
+  return best;
 }
 
 export default function home(app) {
@@ -39,16 +38,16 @@ export default function home(app) {
   const tasks = [
     { done: dr.lessons >= 1, text: 'להשלים שיעור אחד', href: nextHref(lang, nx) },
     { done: due === 0 && Object.keys(s.cards).length > 0, text: due ? `לחזור על ${due} מילים` : 'חזרה על מילים (אין כרגע)', href: '#review' },
-    { done: s.games.quizDay === today(), text: 'לפתור את החידון היומי', href: '#game-daily' }
+    { done: ls.quizDay === today(), text: 'לפתור את החידון היומי', href: '#game-daily' }
   ];
-  const now = new Date(), week = Array.from({ length: 7 }, (_, i) => { const d = new Date(now); d.setDate(now.getDate() - now.getDay() + i); const k = today(d); return { k, d, xp: s.days[k]?.xp || 0, isToday: k === today(), future: d > now && k !== today() }; });
+  const now = new Date(), week = Array.from({ length: 7 }, (_, i) => { const d = new Date(now); d.setDate(now.getDate() - now.getDay() + i); const k = today(d); return { k, d, xp: s.days[k]?.byLang?.[lang]?.xp || 0, isToday: k === today(), future: d > now && k !== today() }; });
   const maxW = Math.max(10, ...week.map(x => x.xp));
-  const w = wordOfDay(lang), na = nextAch();
+  const w = wordOfDay(lang), na = nextAch(lang);
   const showTips = !s.profile.tipsDone && totalLessons() < 2;
 
   app.innerHTML = `<div class="stack">
     <div class="page-head"><h1>${greet()}${s.profile.name ? ', ' + esc(s.profile.name) : ''}</h1>
-      <p class="muted">${currentStreak() ? `רצף של ${currentStreak()} ימים – כל הכבוד, שמור עליו היום.` : 'כמה דקות ביום עושות את ההבדל.'}</p></div>
+      <p class="muted">${currentStreak() ? `רצף של ${currentStreak()} ימים ב${Lg.name} – שמור עליו היום.` : `כמה דקות ביום של ${Lg.name} עושות את ההבדל.`}</p></div>
 
     ${cloudReady() && !user() ? `<div class="card row" style="justify-content:space-between;border-color:var(--accent)"><div class="row" style="flex-wrap:nowrap"><span class="gi" style="width:46px;height:46px;border-radius:14px;display:grid;place-items:center;background:color-mix(in srgb,var(--accent) 14%,transparent);color:var(--accent);flex:none">${icon('cloud')}</span><div><h3>שמור את ההתקדמות בענן</h3><p class="muted small">התחבר ותוכל ללמוד מהפלאפון ומהמחשב.</p></div></div><button class="btn primary" data-acc-home>כניסה</button></div>` : ''}
 
@@ -62,20 +61,20 @@ export default function home(app) {
         <h2 style="font-size:25px;max-width:24ch">${esc(alpha ? 'שלב 0: ' + Lg.alphabetTitle : nextLabel(nx))}</h2>
         ${unitP && !alpha ? `<div><div class="small muted">שיעור ${unitP.done + 1} מתוך ${unitP.total} ביחידה</div><div class="bar" style="max-width:260px;margin-top:6px"><i style="width:${unitP.done / unitP.total * 100}%"></i></div></div>` : `<p class="muted small">${alpha ? 'מתחילים בלימוד האותיות – כמה חלקים קצרים.' : ''}</p>`}
         <div class="row" style="margin-top:auto">
-          <a class="btn" href="${nextHref(lang, nx)}">${icon('play')} ${ls.started ? 'המשך ללמוד' : 'בוא נתחיל'}</a>
+          <a class="btn btn-light" href="${nextHref(lang, nx)}">${icon('play')} ${ls.started ? 'המשך ללמוד' : 'בוא נתחיל'}</a>
           ${!ls.started && ls.placement == null ? `<a class="btn ghost" style="background:transparent;color:#fff;border:1.5px solid rgba(255,255,255,.6);box-shadow:none" href="#placement-${lang}">כבר יודע קצת? מבחן רמה</a>` : ''}
         </div>
       </div>
 
       <div class="widget w-4">
-        <div class="widget-title">${icon('target')} יעד יומי</div>
+        <div class="widget-title">${icon('target')} יעד יומי · ${Lg.name}</div>
         <div class="row" style="flex-wrap:nowrap;gap:16px"><div class="ring" style="--p:${pct}"><div>${dr.xp}<br><span class="small muted" style="font-weight:400">/${goal} XP</span></div></div>
           <p class="muted small">${pct >= 100 ? 'השלמת את היעד היומי!' : `עוד ${Math.max(0, goal - dr.xp)} XP ליעד של היום.`}</p></div>
         <div>${tasks.map(t => `<a class="task" href="${t.href}" style="text-decoration:none;color:inherit"><span class="check ${t.done ? 'done' : ''}">${t.done ? icon('check') : ''}</span><span style="flex:1">${esc(t.text)}</span>${icon('chev', 'muted')}</a>`).join('')}</div>
       </div>
 
       <div class="widget w-6">
-        <div class="widget-title">${icon('flame')} השבוע שלך · רצף ${currentStreak()} ימים</div>
+        <div class="widget-title">${icon('flame')} השבוע שלך ב${Lg.name} · רצף ${currentStreak()} ימים</div>
         <div class="week">${week.map(d => `<div class="day ${d.xp ? 'on' : ''} ${d.isToday ? 'today' : ''}"><i>${d.xp ? icon('flame') : d.future ? '' : '·'}</i>${DAYS[d.d.getDay()]}</div>`).join('')}</div>
         <div class="mini-bars" aria-label="XP בכל יום השבוע">${week.map(d => `<div><i class="${d.xp ? '' : 'z'}" style="height:${Math.max(6, d.xp / maxW * 100)}%"></i><span>${d.xp || ''}</span></div>`).join('')}</div>
       </div>
@@ -95,7 +94,7 @@ export default function home(app) {
       </div>
 
       <div class="widget w-4">
-        <div class="widget-title">${icon('trophy')} ההישג הבא</div>
+        <div class="widget-title">${icon('trophy')} ההישג הבא ב${Lg.name}</div>
         ${na ? `<div class="row" style="flex-wrap:nowrap"><span class="gi" style="width:46px;height:46px;border-radius:14px;display:grid;place-items:center;background:color-mix(in srgb,var(--accent) 14%,transparent);color:var(--accent);flex:none">${icon(na.a.icon)}</span><div><b>${esc(na.a.title)}</b><div class="muted small">${esc(na.a.desc)}</div></div></div>
           <div class="bar"><i style="width:${na.cur / na.goal * 100}%"></i></div><div class="muted small">${na.cur} מתוך ${na.goal}</div>` : '<p class="muted">השגת את כל ההישגים העיקריים!</p>'}
         <a href="#stats" class="small" style="text-decoration:none">כל ההישגים</a>
@@ -114,7 +113,7 @@ export default function home(app) {
         <div class="row" style="flex-wrap:nowrap"><span class="glyph" style="background:var(--${l})">${GLYPH[l]}</span>
         <div><h3>${LANGS[l].name}</h3><div class="muted small">${esc(LANGS[l].tagline)}</div></div></div>
         <div class="bar"><i style="width:${p}%;background:var(--${l})"></i></div>
-        <div class="spread small"><span class="muted">${studiedCount(l)} מילים · ${p}%</span><span class="muted">${n ? 'יחידה ' + n.unit.id : 'הושלם'}</span></div></a>`;
+        <div class="spread small"><span class="muted">${studiedCount(l)} מילים · ${S().langs[l].xp || 0} XP · ${icon('flame')}${currentStreak(l)}</span><span class="muted">${n ? 'יחידה ' + n.unit.id : 'הושלם'}</span></div></a>`;
     }).join('')}</div>
   </div>`;
   app.querySelectorAll('[data-l]').forEach(a => a.onclick = e => { e.preventDefault(); setLang(a.dataset.l); go('learn'); });

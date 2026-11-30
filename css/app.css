@@ -407,3 +407,106 @@ input.in-ok{border-color:var(--ok)!important;background:var(--ok-bg)}input.in-ba
 #tabbar .tab.on::before{content:"";position:absolute;top:2px;width:44px;height:30px;border-radius:12px;background:color-mix(in srgb,var(--accent) 13%,transparent);z-index:-1}
 .card,.widget{transition:box-shadow .2s,transform .2s}
 .player-top .bar>i{background:linear-gradient(90deg,var(--accent),color-mix(in srgb,var(--accent) 70%,#fff))}
+
+/* ===== v3: עיצוב אפל מקצועי (ברירת מחדל) ===== */
+:root[data-theme=dark]{
+  --bg:#0c0f14;--card:#151a22;--card2:#1c2230;--line:#252c3a;--ink:#eef1f7;--muted:#8c95a9;
+  --ok:#2fd08a;--ok-bg:#0f2a1f;--bad:#ff5f5f;--bad-bg:#2c1416;--warn:#ffb547;--warn-bg:#2b2112;
+  --ru:#ff5a5f;--en:#3d8bff;--yi:#16c79a;
+  --shadow:0 1px 0 rgba(255,255,255,.03) inset,0 10px 30px rgba(0,0,0,.35);
+}
+:root[data-theme=dark] body{background:radial-gradient(1200px 600px at 85% -10%,color-mix(in srgb,var(--accent) 10%,transparent),transparent 60%),var(--bg);background-attachment:fixed}
+:root[data-theme=dark] #topbar{background:color-mix(in srgb,var(--bg) 82%,transparent)}
+:root[data-theme=dark] #tabbar{background:color-mix(in srgb,#0a0d12 94%,transparent);border-top-color:var(--line)}
+:root[data-theme=dark] #sidebar{background:#0a0d12;border-color:var(--line)}
+:root[data-theme=dark] .card,:root[data-theme=dark] .widget,:root[data-theme=dark] .tile{background:linear-gradient(180deg,rgba(255,255,255,.025),rgba(255,255,255,0)) ,var(--card);border:1.5px solid var(--line);box-shadow:var(--shadow)}
+:root[data-theme=dark] .chip{background:var(--card);border-color:var(--line)}
+:root[data-theme=dark] .icon-btn{background:var(--card);border-color:var(--line)}
+:root[data-theme=dark] .modal{background:var(--card);border:1.5px solid var(--line)}
+:root[data-theme=dark] input[type=text],:root[data-theme=dark] input[type=search],:root[data-theme=dark] input[type=email],:root[data-theme=dark] input[type=password],:root[data-theme=dark] textarea,:root[data-theme=dark] select{background:var(--card2);border-color:var(--line)}
+
+/* כותרות וטיפוגרפיה */
+h1{font-weight:800;letter-spacing:-.01em}
+h2{font-weight:800}
+.page-head h1{font-size:clamp(28px,5.5vw,38px)}
+
+/* כפתורים תלת-ממדיים */
+.btn{border-width:2px;border-bottom-width:4px;border-radius:16px;font-weight:700;transition:transform .06s,filter .15s}
+.btn:hover{filter:brightness(1.08)}
+.btn:active{transform:translateY(2px);border-bottom-width:2px}
+.btn.primary{background:var(--accent);border-color:color-mix(in srgb,var(--accent) 70%,#000);box-shadow:none;color:#fff}
+.btn.primary:active{transform:translateY(2px);box-shadow:none}
+.btn.ok{border-color:color-mix(in srgb,var(--ok) 65%,#000)}
+.btn.bad{border-color:color-mix(in srgb,var(--bad) 65%,#000)}
+.btn.ghost{border-color:transparent;border-bottom-width:2px}
+:root[data-theme=dark] .btn:not(.primary):not(.ok):not(.bad):not(.ghost):not(.btn-light){background:var(--card2);border-color:var(--line);color:var(--ink)}
+
+/* תשובות ובחירות */
+.opt{border-width:2px;border-bottom-width:4px;border-radius:16px;font-weight:600;box-shadow:none}
+:root[data-theme=dark] .opt{background:var(--card);border-color:var(--line)}
+.opt:hover{border-color:color-mix(in srgb,var(--accent) 55%,var(--line))}
+.opt.right{border-color:color-mix(in srgb,var(--ok) 60%,#000);box-shadow:none}
+.opt.wrong{border-color:color-mix(in srgb,var(--bad) 60%,#000);box-shadow:none}
+.tile-w{border-width:2px;border-bottom-width:4px;border-radius:14px;box-shadow:none;font-weight:600}
+:root[data-theme=dark] .tile-w{background:var(--card2);border-color:var(--line)}
+
+/* כרטיס "המשך ללמוד" */
+.hero-main{background:linear-gradient(135deg,var(--accent),color-mix(in srgb,var(--accent) 55%,#120a2a));box-shadow:0 18px 40px color-mix(in srgb,var(--accent) 28%,transparent)}
+.hero-main::after{content:"";position:absolute;inset:0;background-image:radial-gradient(rgba(255,255,255,.12) 1.2px,transparent 1.3px);background-size:18px 18px;mask-image:linear-gradient(90deg,transparent,#000 70%);pointer-events:none}
+.hero-main>*{position:relative;z-index:1}
+.hero-main .btn{border:0;border-bottom:4px solid rgba(0,0,0,.25);color:#111}
+
+/* ניווט */
+.tab{font-weight:600}
+.tab.on{color:var(--accent)}
+#tabbar .tab.on::before{width:52px;height:32px;border-radius:12px;background:color-mix(in srgb,var(--accent) 18%,transparent)}
+.side-link{font-weight:600;border-radius:14px}
+.side-link.on{background:color-mix(in srgb,var(--accent) 16%,transparent)}
+.brand-mark{border-radius:10px;box-shadow:0 3px 0 color-mix(in srgb,var(--accent) 60%,#000)}
+
+/* וידג'טים */
+.widget{border-radius:22px}
+.widget-title{text-transform:none;letter-spacing:0}
+.tile b{font-size:28px;font-weight:800}
+.tile small{font-size:14px;color:var(--muted);font-weight:600}
+.stats6{grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr))}
+.ring{background:conic-gradient(var(--accent) calc(var(--p)*1%),var(--card2) 0)}
+.day.on i{background:linear-gradient(180deg,#ffb347,#ff6a2b);box-shadow:0 3px 0 #b8481a}
+.streak-chip svg{color:#ff8a3d}
+.speak-btn{background:color-mix(in srgb,var(--accent) 18%,transparent)}
+
+/* מסלול */
+.unit-banner{background:linear-gradient(135deg,var(--accent),color-mix(in srgb,var(--accent) 60%,#120a2a));box-shadow:0 12px 30px color-mix(in srgb,var(--accent) 22%,transparent)}
+.unit-banner.done{background:linear-gradient(135deg,var(--ok),color-mix(in srgb,var(--ok) 60%,#06261a))}
+.unit-banner.locked{background:var(--card);border:1.5px dashed var(--line);box-shadow:none}
+.node{box-shadow:0 7px 0 color-mix(in srgb,var(--accent) 55%,#000),0 10px 24px color-mix(in srgb,var(--accent) 25%,transparent)}
+.node.done{box-shadow:0 7px 0 color-mix(in srgb,var(--ok) 55%,#000)}
+.node.locked{background:var(--card2);box-shadow:0 7px 0 var(--line)}
+
+/* לשוניות שפה בדף ההתקדמות */
+.lang-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.lang-tab{display:flex;align-items:center;justify-content:center;gap:8px;min-height:54px;border-radius:16px;border:2px solid var(--line);border-bottom-width:4px;background:var(--card);font-weight:700;font-size:16px;color:var(--ink)}
+.lang-tab span{width:30px;height:30px;border-radius:9px;display:grid;place-items:center;background:var(--lc);color:#fff;font-weight:800}
+.lang-tab.on{border-color:var(--lc);background:color-mix(in srgb,var(--lc) 14%,var(--card))}
+
+/* שיעורים */
+.player-top .bar{height:16px;background:var(--card2)}
+.player-top .bar>i{background:linear-gradient(90deg,var(--accent),color-mix(in srgb,var(--accent) 65%,#fff));box-shadow:0 0 12px color-mix(in srgb,var(--accent) 50%,transparent)}
+.feedback{border-radius:20px}
+:root[data-theme=dark] .example{background:var(--card2)}
+:root[data-theme=dark] .grammar{background:var(--card2)}
+.mem{border-bottom-width:5px;border-color:color-mix(in srgb,var(--accent) 60%,#000)}
+/* תיקוני קדימות במצב אפל */
+:root[data-theme=dark] .hero-main{background:linear-gradient(135deg,var(--accent),color-mix(in srgb,var(--accent) 55%,#120a2a));border:0}
+:root[data-theme=dark] .hero-main .btn{background:#fff;color:#111;border:0;border-bottom:4px solid rgba(0,0,0,.25)}
+:root[data-theme=dark] .hero-main .btn.ghost{background:transparent;color:#fff;border:2px solid rgba(255,255,255,.6)}
+:root[data-theme=dark] .opt.sel{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 14%,var(--card))}
+:root[data-theme=dark] .opt.right{background:var(--ok);border-color:color-mix(in srgb,var(--ok) 60%,#000);color:#06140d}
+:root[data-theme=dark] .opt.wrong{background:var(--bad);border-color:color-mix(in srgb,var(--bad) 60%,#000);color:#fff}
+:root[data-theme=dark] .opt.right .pr{color:rgba(6,20,13,.75)}
+:root[data-theme=dark] .tips{background:linear-gradient(135deg,color-mix(in srgb,var(--accent) 16%,var(--card)),var(--card));border-color:color-mix(in srgb,var(--accent) 40%,transparent)}
+:root[data-theme=dark] .lang-card.active{outline:2.5px solid var(--lc)}
+:root[data-theme=dark] .btn.ok{background:var(--ok);color:#06140d}
+:root[data-theme=dark] .btn.bad{background:var(--bad);color:#fff}
+
+.btn.btn-light{background:#fff;color:#111;border:0;border-bottom:4px solid rgba(0,0,0,.25)}

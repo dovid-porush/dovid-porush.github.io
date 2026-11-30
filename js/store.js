@@ -6,11 +6,11 @@ export const VERSION = 1;
 export const today = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 export const dayDiff = (a, b) => Math.round((new Date(b + 'T12:00') - new Date(a + 'T12:00')) / 864e5);
 
-const langState = () => ({ started: false, placement: null, unlocked: 1, lessons: {}, tests: {}, last: null, time: 0, alphabet: 0, convos: 0 });
+const langState = () => ({ started: false, placement: null, unlocked: 1, lessons: {}, tests: {}, last: null, time: 0, alphabet: 0, convos: 0, xp: 0, streak: { count: 0, last: null, best: 0 }, quizDay: null, raceBest: 0 });
 export function freshState() {
   return {
     version: VERSION, created: Date.now(),
-    profile: { name: '', theme: 'auto', rate: 0.9, showPron: true, yiNikud: true, autoplay: false, yiDialect: 'std', yiVoice: true, sfx: true, dailyGoal: 30, onboarded: false },
+    profile: { name: '', theme: 'dark', rate: 0.9, showPron: true, yiNikud: true, autoplay: false, yiDialect: 'std', yiVoice: true, sfx: true, dailyGoal: 30, onboarded: false },
     activeLang: 'ru', xp: 0,
     streak: { count: 0, last: null, best: 0 },
     days: {}, // 'YYYY-MM-DD': {xp, secs, lessons, correct, wrong}
@@ -29,6 +29,9 @@ function migrate(s) {
   s.profile = Object.assign(freshState().profile, s.profile);
   for (const l of ['ru', 'en', 'yi']) s.langs[l] = Object.assign(langState(), s.langs?.[l]);
   s.games = Object.assign(freshState().games, s.games);
+  for (const l of ['ru', 'en', 'yi']) s.langs[l].streak = Object.assign({ count: 0, last: null, best: 0 }, s.langs[l].streak);
+  if (!s.perLang) splitPerLanguage(s);
+  if (!s.profile.themeV3) { if (s.profile.theme === 'auto') s.profile.theme = 'dark'; s.profile.themeV3 = true; }
   s.version = VERSION;
   return s;
 }
@@ -70,31 +73,60 @@ export function save(now = false, silent = false) {
   saveT = setTimeout(run, 300);
 }
 
-export function dayRec(d = today()) {
+const zeroDay = () => ({ xp: 0, secs: 0, lessons: 0, correct: 0, wrong: 0 });
+// רשומת יום לשפה מסוימת (ברירת מחדל: השפה הפעילה)
+export function dayRec(d = today(), lang = store.state.activeLang) {
+  const all = dayAll(d);
+  const bl = all.byLang || (all.byLang = {});
+  return bl[lang] || (bl[lang] = zeroDay());
+}
+// רשומת יום כוללת (כל השפות)
+export function dayAll(d = today()) {
   const s = store.state;
-  return s.days[d] || (s.days[d] = { xp: 0, secs: 0, lessons: 0, correct: 0, wrong: 0 });
+  return s.days[d] || (s.days[d] = zeroDay());
+}
+// מוסיף ערך גם לסיכום הכללי וגם לשפה
+export function bump(field, n = 1, lang = store.state.activeLang) { dayAll()[field] += n; dayRec(today(), lang)[field] += n; }
+
+// המרה חד-פעמית של נתונים ישנים (לפני ההפרדה לשפות): מחלקים לפי מה שנעשה בפועל בכל שפה
+function splitPerLanguage(s) {
+  const L = ['ru', 'en', 'yi'];
+  const est = Object.fromEntries(L.map(l => { const x = s.langs[l]; const words = Object.keys(s.cards || {}).filter(k => k.startsWith(l + '|') && s.cards[k].c >= 1).length;
+    return [l, Object.keys(x.lessons || {}).length * 15 + Object.values(x.tests || {}).filter(v => v >= 70).length * 20 + words + (x.convos || 0) * 10 + Object.keys(x.alphaParts || {}).length * 8 + (x.time || 0) / 120]; }));
+  const total = L.reduce((a, l) => a + est[l], 0);
+  const primary = L.reduce((a, l) => (est[l] > est[a] ? l : a), s.activeLang || 'ru');
+  if (total > 0) { let left = s.xp || 0; L.forEach((l, i) => { const v = i === L.length - 1 ? left : Math.round((s.xp || 0) * est[l] / total); s.langs[l].xp = Math.max(0, v); left -= v; }); }
+  else s.langs[primary].xp = s.xp || 0;
+  for (const rec of Object.values(s.days || {})) if (!rec.byLang) rec.byLang = { [primary]: { xp: rec.xp, secs: rec.secs, lessons: rec.lessons, correct: rec.correct, wrong: rec.wrong } };
+  if (s.streak?.last) s.langs[primary].streak = { ...s.streak };
+  if (s.games?.quizDay) s.langs[primary].quizDay = s.games.quizDay;
+  if (s.games?.raceBest) s.langs[primary].raceBest = s.games.raceBest;
+  const ach = {};
+  for (const [k, v] of Object.entries(s.achievements || {})) ach[k.includes(':') ? k : primary + ':' + k] = v;
+  s.achievements = ach;
+  s.perLang = true;
 }
 
 // רצף יומי: יום נחשב כאשר נצבר XP באותו יום
-export function touchStreak() {
-  const s = store.state, d = today();
-  if (s.streak.last === d) return false;
-  const diff = s.streak.last ? dayDiff(s.streak.last, d) : null;
-  s.streak.count = diff === 1 ? s.streak.count + 1 : 1;
-  s.streak.last = d;
-  s.streak.best = Math.max(s.streak.best, s.streak.count);
-  return true;
+function touch(st) {
+  const d = today();
+  if (st.last === d) return;
+  const diff = st.last ? dayDiff(st.last, d) : null;
+  st.count = diff === 1 ? st.count + 1 : 1;
+  st.last = d; st.best = Math.max(st.best || 0, st.count);
 }
-export function currentStreak() {
-  const s = store.state;
-  if (!s.streak.last) return 0;
-  return dayDiff(s.streak.last, today()) <= 1 ? s.streak.count : 0;
+export function touchStreak(lang = store.state.activeLang) { touch(store.state.streak); touch(store.state.langs[lang].streak); }
+// רצף לפי שפה (ברירת מחדל: השפה הפעילה)
+export function currentStreak(lang = store.state.activeLang) {
+  const st = lang === 'all' ? store.state.streak : store.state.langs[lang].streak;
+  if (!st?.last) return 0;
+  return dayDiff(st.last, today()) <= 1 ? st.count : 0;
 }
 
-export function addXP(n) {
-  const s = store.state; s.xp += n; dayRec().xp += n; touchStreak(); save();
+export function addXP(n, lang = store.state.activeLang) {
+  const s = store.state; s.xp += n; s.langs[lang].xp = (s.langs[lang].xp || 0) + n; bump('xp', n, lang); touchStreak(lang); save();
 }
-export function recordAnswer(ok) { const r = dayRec(); ok ? r.correct++ : r.wrong++; save(); }
+export function recordAnswer(ok, lang = store.state.activeLang) { bump(ok ? 'correct' : 'wrong', 1, lang); save(); }
 
 export function exportData() {
   return JSON.stringify({ app: 'LingoHeb', exported: new Date().toISOString(), state: store.state }, null, 1);

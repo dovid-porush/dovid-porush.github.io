@@ -1,5 +1,5 @@
 // לוגיקה משותפת: התקדמות, XP, הישגים
-import { store, save, addXP, dayRec, currentStreak } from './store.js';
+import { store, save, addXP, dayRec, currentStreak, bump } from './store.js';
 import { LANGS, LANG_ORDER } from './content.js';
 import * as srs from './srs.js';
 import { toast, confetti } from './ui.js';
@@ -41,9 +41,9 @@ export function completeLesson(lang, unitId, li, score, secs) {
   const first = !ls.lessons[id];
   ls.lessons[id] = { best: Math.max(score, ls.lessons[id]?.best || 0), at: Date.now() };
   ls.last = { unit: unitId, li }; ls.started = true;
-  dayRec().lessons++;
+  bump('lessons', 1, lang);
   const xp = 10 + Math.round(score / 10) + (score === 100 ? 5 : 0) + (first ? 0 : -5);
-  addXP(Math.max(5, xp));
+  addXP(Math.max(5, xp), lang);
   checkAchievements();
   return Math.max(5, xp);
 }
@@ -52,33 +52,34 @@ export function completeTest(lang, unitId, score) {
   ls.tests[unitId] = Math.max(score, ls.tests[unitId] || 0); ls.started = true;
   let xp = 10 + Math.round(score / 5);
   if (score >= 70 && ls.unlocked <= unitId) { ls.unlocked = Math.min(LANGS[lang].units.length, unitId + 1); xp += 10; }
-  addXP(xp); checkAchievements();
+  addXP(xp, lang); checkAchievements();
   return xp;
 }
 
-// ---- הישגים ----
+// ---- הישגים (נפרדים לכל שפה) ----
+const lessonsIn = (s, l) => Object.keys(s.langs[l].lessons).length;
 export const ACH = [
-  { id: 'first', title: 'צעד ראשון', desc: 'השלמת שיעור ראשון', icon: 'star', test: s => lessonsDone(s) >= 1 },
-  { id: 'five', title: 'בתנופה', desc: '5 שיעורים הושלמו', icon: 'bolt', test: s => lessonsDone(s) >= 5 },
-  { id: 'twenty', title: 'תלמיד מתמיד', desc: '20 שיעורים הושלמו', icon: 'book', test: s => lessonsDone(s) >= 20 },
-  { id: 'streak3', title: '3 ימים ברצף', desc: 'למדת שלושה ימים רצופים', icon: 'flame', test: s => s.streak.best >= 3 },
-  { id: 'streak7', title: 'שבוע שלם', desc: 'רצף של 7 ימים', icon: 'flame', test: s => s.streak.best >= 7 },
-  { id: 'streak30', title: 'חודש של התמדה', desc: 'רצף של 30 ימים', icon: 'trophy', test: s => s.streak.best >= 30 },
-  { id: 'w50', title: '50 מילים', desc: 'תרגלת בהצלחה 50 מילים', icon: 'cards', test: () => totalStudied() >= 50 },
-  { id: 'w150', title: '150 מילים', desc: 'תרגלת בהצלחה 150 מילים', icon: 'cards', test: () => totalStudied() >= 150 },
-  { id: 'w400', title: 'אוצר מילים עשיר', desc: '400 מילים', icon: 'medal', test: () => totalStudied() >= 400 },
-  { id: 'test', title: 'עברתי מבחן', desc: 'עברת מבחן יחידה', icon: 'target', test: s => LANG_ORDER.some(l => Object.values(s.langs[l].tests).some(v => v >= 70)) },
-  { id: 'convo', title: 'שיחה ראשונה', desc: 'השלמת שיחה עם המורה', icon: 'tutor', test: s => LANG_ORDER.some(l => s.langs[l].convos >= 1) },
-  { id: 'convo10', title: 'פטפטן', desc: '10 שיחות עם המורה', icon: 'tutor', test: s => LANG_ORDER.reduce((a, l) => a + s.langs[l].convos, 0) >= 10 },
-  { id: 'tri', title: 'שלוש שפות', desc: 'התחלת ללמוד את כל שלוש השפות', icon: 'grid', test: s => LANG_ORDER.every(l => s.langs[l].started) },
-  { id: 'race', title: 'מהיר כברק', desc: '15 תשובות נכונות במרוץ נגד הזמן', icon: 'clock', test: s => s.games.raceBest >= 15 },
-  { id: 'xp500', title: '500 XP', desc: 'צברת 500 נקודות ניסיון', icon: 'trophy', test: s => s.xp >= 500 }
+  { id: 'first', title: 'צעד ראשון', desc: 'השלמת שיעור ראשון', icon: 'star', goal: 1, cur: (s, l) => lessonsIn(s, l) },
+  { id: 'five', title: 'בתנופה', desc: '5 שיעורים הושלמו', icon: 'bolt', goal: 5, cur: (s, l) => lessonsIn(s, l) },
+  { id: 'twenty', title: 'תלמיד מתמיד', desc: '20 שיעורים הושלמו', icon: 'book', goal: 20, cur: (s, l) => lessonsIn(s, l) },
+  { id: 'streak3', title: '3 ימים ברצף', desc: 'למדת שלושה ימים רצופים', icon: 'flame', goal: 3, cur: (s, l) => s.langs[l].streak.best },
+  { id: 'streak7', title: 'שבוע שלם', desc: 'רצף של 7 ימים', icon: 'flame', goal: 7, cur: (s, l) => s.langs[l].streak.best },
+  { id: 'streak30', title: 'חודש של התמדה', desc: 'רצף של 30 ימים', icon: 'trophy', goal: 30, cur: (s, l) => s.langs[l].streak.best },
+  { id: 'w50', title: '50 מילים', desc: 'תרגלת בהצלחה 50 מילים', icon: 'cards', goal: 50, cur: (s, l) => studiedCount(l) },
+  { id: 'w150', title: '150 מילים', desc: 'תרגלת בהצלחה 150 מילים', icon: 'cards', goal: 150, cur: (s, l) => studiedCount(l) },
+  { id: 'w250', title: 'אוצר מילים עשיר', desc: '250 מילים', icon: 'medal', goal: 250, cur: (s, l) => studiedCount(l) },
+  { id: 'test', title: 'עברתי מבחן', desc: 'עברת מבחן יחידה', icon: 'target', goal: 1, cur: (s, l) => Object.values(s.langs[l].tests).filter(v => v >= 70).length },
+  { id: 'convo', title: 'שיחה ראשונה', desc: 'השלמת שיחה עם המורה', icon: 'tutor', goal: 1, cur: (s, l) => s.langs[l].convos },
+  { id: 'convo10', title: 'פטפטן', desc: '10 שיחות עם המורה', icon: 'tutor', goal: 10, cur: (s, l) => s.langs[l].convos },
+  { id: 'race', title: 'מהיר כברק', desc: '15 תשובות נכונות במרוץ נגד הזמן', icon: 'clock', goal: 15, cur: (s, l) => s.langs[l].raceBest || 0 },
+  { id: 'xp500', title: '500 XP', desc: 'צברת 500 נקודות ניסיון', icon: 'trophy', goal: 500, cur: (s, l) => s.langs[l].xp || 0 }
 ];
-function lessonsDone(s) { return LANG_ORDER.reduce((a, l) => a + Object.keys(s.langs[l].lessons).length, 0); }
-export const totalLessons = () => lessonsDone(S());
+export const achKey = (l, id) => `${l}:${id}`;
+export const hasAch = (l, id) => !!S().achievements[achKey(l, id)];
+export const totalLessons = (l = S().activeLang) => lessonsIn(S(), l);
 export function checkAchievements() {
-  const s = S(); let got = null;
-  for (const a of ACH) if (!s.achievements[a.id] && a.test(s)) { s.achievements[a.id] = Date.now(); got = a; }
-  if (got) { save(); setTimeout(() => { toast(`הישג חדש: ${got.title}`); confetti(); }, 400); }
+  const s = S(); let got = null, gotL = null;
+  for (const l of LANG_ORDER) for (const a of ACH) if (!s.achievements[achKey(l, a.id)] && a.cur(s, l) >= a.goal) { s.achievements[achKey(l, a.id)] = Date.now(); got = a; gotL = l; }
+  if (got) { save(); setTimeout(() => { toast(`הישג חדש ב${LANGS[gotL].name}: ${got.title}`); confetti(); }, 400); }
 }
 export { currentStreak };

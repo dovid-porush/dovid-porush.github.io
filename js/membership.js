@@ -60,7 +60,7 @@ export async function pushSummary(force = false) {
   const lessons = Object.values(s.langs).reduce((a, l) => a + Object.keys(l.lessons || {}).length, 0);
   const words = Object.values(s.cards).filter(c => c.c >= 1).length;
   const langs = Object.entries(s.langs).filter(([, l]) => l.started).map(([k]) => k).join(',');
-  const fields = { name: s.profile.name || '', lastSeen: Date.now(), xp: s.xp || 0, lessons, words, streak: s.streak?.best || 0, langs };
+  const fields = { name: s.profile.name || '', lastSeen: Date.now(), xp: s.xp || 0, lessons, words, streak: Math.max(0, ...Object.values(s.langs).map(l => l.streak?.best || 0)), langs };
   try { await req('members/' + user().uid, { method: 'PATCH', query: mask(Object.keys(fields)) + '&currentDocument.exists=true', body: { fields: toFields(fields) } }); } catch { }
 }
 

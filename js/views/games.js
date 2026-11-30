@@ -35,11 +35,11 @@ function hardest(lang) {
 }
 
 export function gamesView(app) {
-  const lang = S().activeLang, Lg = LANGS[lang], quizDone = S().games.quizDay === today();
+  const lang = S().activeLang, Lg = LANGS[lang], quizDone = LS().quizDay === today();
   app.innerHTML = `<div class="stack"><div class="page-head"><h1>משחקים ואתגרים</h1><p class="muted">תרגול מהיר ב${Lg.name} עם המילים שלמדת. כל משחק מעדכן את החזרה החכמה.</p></div>
     <div class="grid g2">${GAMES.map(g => {
       const off = (g.id === 'listen' && !canSpeak(lang)) ;
-      const note = g.id === 'daily' && quizDone ? ' · הושלם היום' : g.id === 'race' && S().games.raceBest ? ` · שיא: ${S().games.raceBest}` : off ? ' · דורש קול (לא זמין)' : g.id === 'speak' && !canListen(lang) ? ' · בהערכה עצמית' : '';
+      const note = g.id === 'daily' && quizDone ? ' · הושלם היום' : g.id === 'race' && LS().raceBest ? ` · שיא: ${LS().raceBest}` : off ? ' · דורש קול (לא זמין)' : g.id === 'speak' && !canListen(lang) ? ' · בהערכה עצמית' : '';
       return `<a class="card game-card" href="#game-${g.id}" style="${off ? 'opacity:.55' : ''}"><span class="gi">${icon(g.icon)}</span><div><h3>${g.title}</h3><p class="muted small">${g.desc}${note}</p></div></a>`;
     }).join('')}</div></div>`;
 }
@@ -52,7 +52,7 @@ export function gameView(app, id) {
 
   if (id === 'daily') {
     const seq = sample(P, 10).map((w, i) => [gen.mc_t2h, gen.mc_h2t, gen.listen][i % 3](w, P));
-    return run(seq, r => { const first = S().games.quizDay !== today(); S().games.quizDay = today(); done(r, first ? 15 + r.correct : r.correct, first ? '<span class="pill ok">בונוס יומי +15</span>' : '<span class="pill">הבונוס היומי כבר התקבל</span>'); });
+    return run(seq, r => { const first = LS().quizDay !== today(); LS().quizDay = today(); done(r, first ? 15 + r.correct : r.correct, first ? '<span class="pill ok">בונוס יומי +15</span>' : '<span class="pill">הבונוס היומי כבר התקבל</span>'); });
   }
   if (id === 'match') return run([0, 1, 2].map(() => gen.match(sample(P, 5))), r => done(r, 5 + r.correct * 2));
   if (id === 'fill') return run(shuffle(P).map(w => gen.fill(w, P)).filter(Boolean).slice(0, 8), r => done(r, 4 + r.correct));
@@ -106,8 +106,8 @@ function race(app, lang, P, done) {
     if (!document.body.contains(t) && left > 0 && !location.hash.includes('race')) { clearInterval(timer); return; }
     if (left <= 0) {
       clearInterval(timer);
-      const best = S().games.raceBest < right; if (best) S().games.raceBest = right;
-      done({ score: right + wrong ? Math.round(right / (right + wrong) * 100) : 0, correct: right, total: right + wrong, mistakes }, 5 + right, best ? `<span class="pill ok">שיא חדש: ${right}!</span>` : `<span class="pill">השיא שלך: ${S().games.raceBest}</span>`);
+      const best = (LS().raceBest || 0) < right; if (best) LS().raceBest = right; S().games.raceBest = Math.max(S().games.raceBest || 0, right);
+      done({ score: right + wrong ? Math.round(right / (right + wrong) * 100) : 0, correct: right, total: right + wrong, mistakes }, 5 + right, best ? `<span class="pill ok">שיא חדש: ${right}!</span>` : `<span class="pill">השיא שלך: ${LS().raceBest}</span>`);
     }
   }, 1000);
   draw();

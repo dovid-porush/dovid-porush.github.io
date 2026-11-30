@@ -93,11 +93,16 @@ export function merge(a, b) {
   m.streak = (sb.last || '') > (sa.last || '') ? { ...sb } : (sb.last === sa.last ? { ...sa, count: Math.max(sa.count || 0, sb.count || 0) } : { ...sa });
   m.streak.best = Math.max(sa.best || 0, sb.best || 0, m.streak.count || 0);
   // ימים
-  m.days = { ...(a.days || {}) };
+  const mx = (x, r) => ({ xp: Math.max(x.xp || 0, r.xp || 0), secs: Math.max(x.secs || 0, r.secs || 0), lessons: Math.max(x.lessons || 0, r.lessons || 0), correct: Math.max(x.correct || 0, r.correct || 0), wrong: Math.max(x.wrong || 0, r.wrong || 0) });
+  m.days = JSON.parse(JSON.stringify(a.days || {}));
   for (const [d, r] of Object.entries(b.days || {})) {
     const x = m.days[d];
-    m.days[d] = x ? { xp: Math.max(x.xp, r.xp), secs: Math.max(x.secs, r.secs), lessons: Math.max(x.lessons, r.lessons), correct: Math.max(x.correct, r.correct), wrong: Math.max(x.wrong, r.wrong) } : { ...r };
+    if (!x) { m.days[d] = JSON.parse(JSON.stringify(r)); continue; }
+    const bl = { ...(x.byLang || {}) };
+    for (const [l, v] of Object.entries(r.byLang || {})) bl[l] = bl[l] ? mx(bl[l], v) : { ...v };
+    m.days[d] = { ...mx(x, r), byLang: bl };
   }
+  m.perLang = !!(a.perLang || b.perLang);
   // כרטיסי חזרה: הגרסה שעודכנה אחרונה
   m.cards = { ...(a.cards || {}) };
   for (const [k, c] of Object.entries(b.cards || {})) m.cards[k] = m.cards[k] ? maxBy(m.cards[k], c, x => x.last || 0) : c;
@@ -110,6 +115,12 @@ export function merge(a, b) {
     r.time = Math.max(x.time || 0, y.time || 0);
     r.convos = Math.max(x.convos || 0, y.convos || 0);
     r.alphabet = Math.max(x.alphabet || 0, y.alphabet || 0);
+    r.xp = Math.max(x.xp || 0, y.xp || 0);
+    r.raceBest = Math.max(x.raceBest || 0, y.raceBest || 0);
+    r.quizDay = [x.quizDay || '', y.quizDay || ''].sort().pop() || null;
+    const sx = x.streak || {}, sy = y.streak || {};
+    r.streak = (sy.last || '') > (sx.last || '') ? { ...sy } : (sy.last === sx.last ? { ...sx, count: Math.max(sx.count || 0, sy.count || 0) } : { ...sx });
+    r.streak.best = Math.max(sx.best || 0, sy.best || 0, r.streak.count || 0);
     r.skipAlpha = !!(x.skipAlpha || y.skipAlpha);
     r.alphaParts = { ...(x.alphaParts || {}) };
     for (const [g, v] of Object.entries(y.alphaParts || {})) r.alphaParts[g] = Math.max(r.alphaParts[g] || 0, v);
