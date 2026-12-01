@@ -41,7 +41,7 @@ export default function settingsView(app) {
         <div class="kv"><span>קול אנגלי</span><b>${v.en ? esc(v.en.name) : 'לא נמצא'}</b></div>
         <div class="kv"><span>זיהוי דיבור (SpeechRecognition)</span><b>${sup.recog ? 'נתמך (רוסית ואנגלית)' : 'לא נתמך בדפדפן הזה'}</b></div>
         <div class="kv"><span>יידיש</span><b>${v.de ? 'הקראה בקירוב (קול גרמני)' : 'אין קול זמין'} · אין זיהוי דיבור</b></div></div>
-      <label class="switch"><span>הקראה ביידיש (קירוב)<br><span class="muted small">אין קול יידיש אמיתי באף דפדפן, ולכן קול גרמני קורא את ההגייה. זה קרוב, אבל לא הגייה מדויקת. ${v.de ? '' : 'לא נמצא קול גרמני במכשיר.'}</span></span><input type="checkbox" data-yi ${p.yiVoice !== false ? 'checked' : ''} ${v.de ? '' : 'disabled'}></label>
+      <label class="switch"><span>הקול הממוחשב ביידיש (לא מומלץ)<br><span class="muted small">אין קול יידיש אמיתי בדפדפנים – זה קול גרמני שמנסה לקרוא, והתוצאה לא טובה. כבוי כברירת מחדל. ${v.de ? '' : 'לא נמצא קול גרמני במכשיר.'}</span></span><input type="checkbox" data-yi ${p.yiVoice !== false ? 'checked' : ''} ${v.de ? '' : 'disabled'}></label>
       ${p.yiVoice !== false && v.de ? `<button class="btn sm" data-test="yi" style="align-self:flex-start">${icon('sound')} נסה: וואָס מאַכסטו?</button>` : ''}
       ${isIOS ? `<p class="note small">באייפון: הקראה וזיהוי דיבור עובדים ב-Safari. לזיהוי דיבור צריך להפעיל את Siri ואת ההכתבה (הגדרות ← כללי ← מקלדת ← הפעל הכתבה), ולאשר גישה למיקרופון. ${isStandalone ? 'כשהאתר פתוח מהמסך הראשי, זיהוי הדיבור לפעמים לא עובד – במקרה כזה פתח ב-Safari.' : ''}</p>` : ''}
     </div>

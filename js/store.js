@@ -10,7 +10,7 @@ const langState = () => ({ started: false, placement: null, unlocked: 1, lessons
 export function freshState() {
   return {
     version: VERSION, created: Date.now(),
-    profile: { name: '', theme: 'auto', rate: 0.9, showPron: true, yiNikud: true, autoplay: false, yiDialect: 'std', yiVoice: true, sfx: true, dailyGoal: 30, onboarded: false },
+    profile: { name: '', theme: 'auto', rate: 0.9, showPron: true, yiNikud: true, autoplay: false, yiDialect: 'std', yiVoice: false, yiVoiceV2: true, sfx: true, dailyGoal: 30, onboarded: false },
     activeLang: 'ru', xp: 0,
     streak: { count: 0, last: null, best: 0 },
     days: {}, // 'YYYY-MM-DD': {xp, secs, lessons, correct, wrong}
@@ -32,6 +32,8 @@ function migrate(s) {
   for (const l of ['ru', 'en', 'yi']) s.langs[l].streak = Object.assign({ count: 0, last: null, best: 0 }, s.langs[l].streak);
   if (!s.perLang) splitPerLanguage(s);
   // עיצוב Apple: חוזרים להתאמה אוטומטית למכשיר (מי שעבר אוטומטית לכהה בגרסה הקודמת)
+  // הקול הממוחשב ביידיש (גרמני) נשמע רע – כבוי כברירת מחדל עד שיהיו הקלטות אמיתיות
+  if (!s.profile.yiVoiceV2) { s.profile.yiVoice = false; s.profile.yiVoiceV2 = true; s.profileAt = Date.now(); }
   if (!s.profile.themeV4) { if (s.profile.themeV3 && s.profile.theme === 'dark') s.profile.theme = 'auto'; s.profile.themeV4 = true; }
   s.version = VERSION;
   return s;
