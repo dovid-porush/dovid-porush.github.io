@@ -8,14 +8,19 @@ import { store, recordAnswer, setMax } from './store.js';
 
 const KIND = {
   intro: 'מילה חדשה', mc_t2h: 'מה הפירוש?', mc_h2t: 'בחר את התרגום', listen: 'תרגול האזנה', match: 'התאמת זוגות',
-  fill: 'השלמת משפט', type: 'תרגום מעברית', build: 'בניית משפט', sent: 'תרגום לעברית', speak: 'תרגול הגייה'
+  fill: 'השלמת משפט', type: 'תרגום מעברית', build: 'בניית משפט', sent: 'תרגום לעברית', speak: 'תרגול הגייה',
+  dialogue: 'שלב 1 · שמע', comp: 'שלב 1 · הבנת השיחה', pattern: 'שלב 2 · הבן', say: 'שלב 5 · דבר'
 };
 const S_HOW = () => store.state.profile.hideHow !== true;
 const HOW = {
   intro: 'קרא את המילה, לחץ על הרמקול כדי לשמוע, ועבור הלאה כשאתה מוכן.', mc_t2h: 'בחר את התרגום הנכון לעברית.', mc_h2t: 'בחר איך אומרים את זה בשפה החדשה.',
   listen: 'לחץ על הרמקול, הקשב, ובחר את המילה ששמעת.', match: 'לחץ על מילה, ואחר כך על התרגום שלה.', fill: 'בחר את המילה שחסרה במשפט.',
   type: 'כתוב את המילה במקלדת ולחץ "בדוק". לא בטוח? יש כפתור רמז.', build: 'לחץ על המילים לפי הסדר הנכון כדי לבנות את המשפט.', sent: 'קרא את המשפט ובחר מה הוא אומר בעברית.',
-  speak: 'לחץ על המיקרופון ואמור את המילה בקול.'
+  speak: 'לחץ על המיקרופון ואמור את המילה בקול.',
+  dialogue: 'הקשב לשיחה. לחץ על ▶ כדי לשמוע הכול, או על שורה אחת. לחץ על מילה כדי לראות מה פירושה. נסה להבין לפני שאתה מציג את התרגום.',
+  comp: 'מה פירוש השורה הזו מהשיחה?',
+  pattern: 'זה הכלל של השיעור. קרא, שמע את הדוגמאות – ועוד מעט תשתמש בו כדי לדבר.',
+  say: 'אמור את המשפט בקול – לפני שאתה רואה את התשובה. ואז בדוק את עצמך. זה התרגיל הכי חשוב בשיטה.'
 };
 const sp = lang => (LANGS[lang].dir === 'rtl' ? 'rtl' : 'ltr');
 
@@ -69,8 +74,47 @@ export const gen = {
     if (others.length < 2) return null;
     return { type: 'sent', s, opts: shuffle([s, ...others]) };
   },
-  speak: (itemOrSent, lang) => ({ type: 'speak', x: itemOrSent, lang })
+  speak: (itemOrSent, lang) => ({ type: 'speak', x: itemOrSent, lang }),
+  dialogue: m => ({ type: 'dialogue', d: { title: m.title, scene: m.scene, lines: m.lines } }),
+  comp: (line, lines) => { const g = gen.sent(line, lines.filter(x => x.t && x.h)); return g && { ...g, type: 'comp' }; },
+  pattern: p => ({ type: 'pattern', p }),
+  say: s => ({ type: 'say', s, key: s.key })
 };
+
+// ---------- שיעור בשיטה: שמע ← הבן ← מילים ← בנה ← דבר ----------
+export function buildMethodLesson(lang, unit, li, m) {
+  const words = unit.lessons[li], pool = unit.words.length >= 6 ? unit.words : LANGS[lang].allWords;
+  const seq = [gen.dialogue(m)];
+  const lines = m.lines.filter(x => x.t);
+  shuffle(lines.filter(x => tokens(x.t).length >= 2)).slice(0, 2).forEach(l => { const c = gen.comp(l, lines); if (c) seq.push(c); });
+  seq.push(gen.pattern(m.pattern));
+  for (let i = 0; i < words.length; i += 2) {
+    const a = words[i], b = words[i + 1];
+    seq.push(gen.intro(a)); if (b) seq.push(gen.intro(b));
+    seq.push(gen.mc_t2h(a, pool)); if (b) seq.push(gen.mc_h2t(b, pool));
+  }
+  const W = shuffle(words);
+  seq.push(gen.match(W), gen.listen(W[0], pool));
+  shuffle(m.say).map(s => gen.build(s, m.say)).filter(Boolean).slice(0, 2).forEach(b => seq.push(b));
+  m.say.forEach(s => seq.push(gen.say(s)));
+  const quiz = [gen.mc_t2h(W[1 % W.length], pool), gen.mc_h2t(W[2 % W.length], pool), gen.say(pick(m.say))].map(x => ({ ...x, quiz: true }));
+  seq.push(...quiz);
+  return seq.filter(Boolean);
+}
+// עטיפת קטעים בכתב לטיני/קירילי בתוך טקסט עברי, כדי שהכיוון לא יתבלגן
+export const bidi = txt => String(txt || '').split(/([A-Za-zА-яЁё][A-Za-zА-яЁё0-9'’\-\s,.?!…—]*[A-Za-zА-яЁё0-9.?!…])/).map((part, n) => (n % 2 ? `<bdi dir="ltr" class="fx">${esc(part)}</bdi>` : esc(part))).join('');
+// מילון מהיר: מילה בודדת ← פירוש (ללחיצה על מילה בדיאלוג)
+const dictCache = {};
+function lookup(lang, token) {
+  if (!dictCache[lang]) {
+    const d = dictCache[lang] = new Map();
+    const words = LANGS[lang].allWords;
+    for (const w of words) for (const v of variants(w.t)) { const k = normalize(v.replace(/[?!.,]/g, ''), lang); if (k && !d.has(k)) d.set(k, w); }
+    // מילה שהיא חלק מביטוי (доброе ← доброе утро)
+    for (const w of words) for (const v of variants(w.t)) for (const part of v.split(/\s+/)) { const k = normalize(part.replace(/[?!.,]/g, ''), lang); if (k.length > 1 && !d.has(k)) d.set(k, { ...w, part: part.replace(/[?!.,]/g, '') }); }
+  }
+  return dictCache[lang].get(normalize(token.replace(/[?!.,—«»"]/g, ''), lang));
+}
 
 // בניית שיעור
 export function buildLesson(lang, unit, li) {
@@ -109,7 +153,7 @@ export function buildUnitTest(lang, unit) {
 }
 
 // ---------- נגן ----------
-const keyOf = ex => ex.w?.key;
+const keyOf = ex => ex.w?.key || ex.key;
 const RU_KBD = ['йцукенгшщзхъ', 'фывапролджэ', 'ячсмитьбюё'];
 
 export class Player {
@@ -121,7 +165,7 @@ export class Player {
       this.seq.forEach((x, n) => { if (resume.retried.includes(n)) this.retried.add(x); });
       this.mistakes = resume.mistakes.map(k => ({ w: wordByKey(k) })).filter(m => m.w);
     }
-    this.graded = seq.filter(x => x.type !== 'intro').length;
+    this.graded = seq.filter(x => !['intro', 'dialogue', 'pattern'].includes(x.type)).length;
     this.started = Date.now();
     this.render();
   }
@@ -163,7 +207,7 @@ export class Player {
     const k = keyOf(ex);
     if (k) srs.review(k, q ?? (ok ? 4 : 1));
     recordAnswer(ok); sfx(ok);
-    if (ex.type !== 'intro') { this.combo = ok ? (this.combo || 0) + 1 : 0; this.maxCombo = Math.max(this.maxCombo || 0, this.combo); setMax('combo', this.combo); this.showCombo(); }
+    if (!['intro', 'dialogue', 'pattern'].includes(ex.type)) { this.combo = ok ? (this.combo || 0) + 1 : 0; this.maxCombo = Math.max(this.maxCombo || 0, this.combo); setMax('combo', this.combo); this.showCombo(); }
     if (!this.retried.has(ex)) this.results.push(ok);
     if (!ok) {
       this.mistakes.push(ex);
@@ -337,6 +381,94 @@ export class Player {
     });
     this.setActions('');
   }
+  r_comp(ex) { this.r_sent(ex); this.body.querySelector('.ex-prompt').textContent = 'מה פירוש השורה מהשיחה?'; }
+
+  // ---------- שלב 1: שמע – דיאלוג ----------
+  r_dialogue(ex) {
+    const d = ex.d, lang = this.lang, can = canSpeak(lang);
+    const wordsHtml = t => t.split(/(\s+)/).map(tok => /\s/.test(tok) || !tok ? tok : `<span class="dw" data-w="${esc(tok)}">${esc(yx(tok, lang))}</span>`).join('');
+    this.body.innerHTML = `<div class="dlg-head"><h2>${esc(d.title)}</h2>${d.scene ? `<p class="muted">${esc(d.scene)}</p>` : ''}</div>
+      <div class="row">${can ? `<button class="btn primary sm" data-all>${icon('play')} השמע את כל השיחה</button>` : ''}<button class="btn sm" data-tr>${icon('eye')} הצג תרגום</button></div>
+      <div class="dlg">${d.lines.map((x, i) => x.note ? `<div class="dlg-note">${esc(x.note)}</div>` : `<div class="bub s${x.side}" data-i="${i}">
+        <div class="who">${esc(x.who)}</div>
+        <div class="row" style="flex-wrap:nowrap;align-items:flex-start;gap:8px">${can ? `<button class="speak-btn sm" data-l="${i}" aria-label="השמע">${icon('sound')}</button>` : ''}<div style="flex:1"><div class="tgt" dir="${this.dir}">${wordsHtml(x.t)}</div>${prLine(pron(x.t, lang))}</div></div>
+        <div class="tr" hidden>${esc(x.h)}</div></div>`).join('')}</div>`;
+    const B = this.body;
+    let showAll = false;
+    B.querySelector('[data-tr]').onclick = e => { showAll = !showAll; B.querySelectorAll('.tr').forEach(t => t.hidden = !showAll); e.currentTarget.innerHTML = `${icon('eye')} ${showAll ? 'הסתר תרגום' : 'הצג תרגום'}`; };
+    B.querySelectorAll('.bub').forEach(b => b.onclick = e => { if (e.target.closest('[data-w],[data-l]')) return; const t = b.querySelector('.tr'); t.hidden = !t.hidden; });
+    B.querySelectorAll('[data-l]').forEach(b => b.onclick = e => { e.stopPropagation(); speak(d.lines[+b.dataset.l].t, lang, { btn: b }); });
+    B.querySelectorAll('[data-w]').forEach(s => s.onclick = e => {
+      e.stopPropagation();
+      const w = lookup(lang, s.dataset.w);
+      if (w) { toast(w.part ? `«${yx(w.part, lang)}» – חלק מהביטוי ${yx(w.t, lang)} = ${w.h}` : `${yx(w.t, lang)} = ${w.h}`, 2800); if (can) speak(w.part ? w.t : w, lang); }
+      else { const t = s.closest('.bub').querySelector('.tr'); t.hidden = false; toast('המילה עוד לא נלמדה – הנה תרגום השורה', 2000); }
+    });
+    const all = B.querySelector('[data-all]');
+    if (all) all.onclick = () => {
+      const idx = d.lines.map((x, i) => (x.t ? i : -1)).filter(i => i >= 0);
+      let n = 0;
+      const playNext = () => {
+        B.querySelectorAll('.bub.on').forEach(x => x.classList.remove('on'));
+        if (n >= idx.length || !document.body.contains(B)) return;
+        const i = idx[n++], el = B.querySelector(`.bub[data-i="${i}"]`); el?.classList.add('on');
+        el?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+        speak(d.lines[i].t, lang, { onend: () => setTimeout(playNext, 450) });
+      };
+      playNext();
+    };
+    this.setActions(`<button class="btn primary block" data-next>הבנתי את השיחה, המשך</button>`, a => a.querySelector('[data-next]').onclick = () => this.next());
+  }
+
+  // ---------- שלב 2: הבן – תבנית ----------
+  r_pattern(ex) {
+    const p = ex.p, lang = this.lang, can = canSpeak(lang);
+    this.body.innerHTML = `<div class="card pattern-card"><div class="pattern-tag">${icon('bulb')} איך זה עובד</div><h2>${bidi(p.title)}</h2><p>${bidi(p.body)}</p>
+      <div class="pattern-ex">${p.ex.map((x, i) => `<div class="pex">${can ? `<button class="speak-btn sm" data-e="${i}" aria-label="השמע">${icon('sound')}</button>` : '<span></span>'}<div><div class="tgt" dir="${this.dir}">${esc(yx(x.t, lang))}</div>${prLine(pron(x.t, lang))}<div class="muted small">${esc(x.h)}</div></div></div>`).join('')}</div></div>`;
+    this.body.querySelectorAll('[data-e]').forEach(b => b.onclick = () => speak(p.ex[+b.dataset.e].t, lang, { btn: b }));
+    this.setActions(`<button class="btn primary block" data-next>הבנתי, בוא נתרגל</button>`, a => a.querySelector('[data-next]').onclick = () => this.next());
+  }
+
+  // ---------- שלב 5: דבר – "איך אומרים...?" ----------
+  r_say(ex) {
+    const s = ex.s, lang = this.lang, canT = canSpeak(lang), canL = canListen(lang);
+    const all = [s.t, ...(s.alts || [])];
+    this.body.innerHTML = `<div class="say-card card">
+      <div class="muted">איך אומרים ב${LANGS[lang].name}:</div>
+      <div class="say-he">«${esc(s.h)}»</div>
+      <div class="say-think" data-think><span class="ring"></span><span>אמור את זה בקול עכשיו…</span></div>
+      <div data-ans hidden class="say-ans">
+        <div class="row" style="justify-content:center;flex-wrap:nowrap">${canT ? `<button class="speak-btn" data-ps aria-label="השמע">${icon('sound')}</button>` : ''}<div class="big-word" dir="${this.dir}">${esc(yx(s.t, lang))}</div></div>
+        ${prLine(pron(s.t, lang))}
+        ${s.alts?.length ? `<div class="muted small">אפשר גם: ${s.alts.map(a => tgt(a, lang)).join(' · ')}</div>` : ''}
+      </div>
+      <div class="muted small" data-st></div></div>`;
+    const ans = this.body.querySelector('[data-ans]'), think = this.body.querySelector('[data-think]'), st = this.body.querySelector('[data-st]');
+    const ps = this.body.querySelector('[data-ps]'); if (ps) ps.onclick = () => speak(s.t, lang, { btn: ps });
+    const reveal = () => {
+      ans.hidden = false; think.hidden = true;
+      if (canT) speak(s.t, lang, { btn: ps });
+      this.setActions(`<button class="btn" data-no>טעיתי / לא ידעתי</button><button class="btn ok" data-yes>אמרתי נכון</button>`, a => {
+        a.querySelector('[data-yes]').onclick = () => this.answer(ex, true, { q: 4, explain: `${tgt(s.t, lang)} – ${esc(s.h)}` });
+        a.querySelector('[data-no]').onclick = () => this.answer(ex, false, { q: 1, right: tgt(s.t, lang), explain: 'המשפט יחזור בסוף השיעור, ובחזרת הדיבור בימים הקרובים. הקשב וחזור עליו בקול.' });
+      });
+    };
+    this.setActions(`${canL ? `<button class="btn" data-mic>${icon('mic')} אמור ואבדוק</button>` : ''}<button class="btn primary" data-show>הצג תשובה</button>`, a => {
+      a.querySelector('[data-show]').onclick = reveal;
+      const mic = a.querySelector('[data-mic]');
+      if (mic) mic.onclick = async () => {
+        mic.classList.add('rec'); st.textContent = 'מקשיב… דבר עכשיו';
+        try {
+          const r = await listen(lang); mic.classList.remove('rec');
+          const best = Math.max(...r.alternatives.map(x => Math.max(...all.flatMap(v => variants(v)).map(v => similarity(x, v, lang)))));
+          const pct = Math.round(best * 100);
+          if (best >= 0.75) { ans.hidden = false; think.hidden = true; this.answer(ex, true, { q: 5, explain: `זוהה: ${tgt(r.transcript, lang)} · התאמה ${pct}%` }); if (canT) speak(s.t, lang); }
+          else { st.innerHTML = `זוהה: ${tgt(r.transcript, lang)} (התאמה ${pct}%). נסה שוב, או לחץ "הצג תשובה".`; }
+        } catch (e) { mic.classList.remove('rec'); st.textContent = e.message; }
+      };
+    });
+  }
+
   r_speak(ex) {
     const x = ex.x, lang = this.lang, text = x.t, can = canListen(lang), canTTS = canSpeak(lang);
     this.body.innerHTML = `<div class="ex-prompt">אמור בקול:</div>

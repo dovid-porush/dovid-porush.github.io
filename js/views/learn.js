@@ -1,8 +1,9 @@
 import { LANGS, unitOf, GLYPH } from '../content.js';
 import { icon, esc, tgt, yx, sfx, modal, pron, prLine, autoplay, shuffle, sample, confetti, toast } from '../ui.js';
 import { S, L, LS, unitProgress, isLessonDone, isUnitOpen, testPassed, nextLesson, completeLesson, completeTest, setLang, takeStreakUp } from '../core.js';
+import { methodLesson, unitGoal } from '../method.js';
 import { rewardsBlock, celebrate, checkRewards } from '../rewards.js';
-import { Player, buildLesson, buildUnitTest, gen, savedSession, clearSession } from '../exercises.js';
+import { bidi, buildMethodLesson, Player, buildLesson, buildUnitTest, gen, savedSession, clearSession } from '../exercises.js';
 import { speak, canSpeak } from '../speech.js';
 import { save, addXP } from '../store.js';
 import { go } from '../app.js';
@@ -47,8 +48,10 @@ export function unitView(app, lang, id) {
   if (!u) return go('learn');
   app.innerHTML = `<div class="stack">${back('#learn', 'מסלול הלימוד')}
     <div class="page-head"><span class="pill acc" style="align-self:flex-start">יחידה ${u.id} · ${u.level}</span><h1>${esc(u.title)}</h1><p class="muted">${esc(u.desc)}</p></div>
+    ${unitGoal(lang, u.id) ? `<div class="goal-card">${icon('target')}<div><b>בסוף היחידה תדע</b><div>${esc(unitGoal(lang, u.id))}</div></div></div>` : ''}
+    <div class="card lesson-list">${u.lessons.map((_, i) => { const m = methodLesson(lang, u.id, i), done = isLessonDone(lang, u.id, i); return `<div class="lesson-row"><a class="lr-main" href="#lesson-${lang}-${u.id}-${i}"><span class="lnum ${done ? 'done' : ''}">${done ? icon('check') : i + 1}</span><div style="flex:1"><b>${esc(m ? m.title : `שיעור ${i + 1}`)}</b><div class="muted small">${m ? bidi(m.pattern.title) : u.lessons[i].slice(0, 3).map(w => w.h).join(' · ')}</div></div></a>${m ? `<a class="icon-btn" href="#listen-${lang}-${u.id}-${i}" aria-label="שיעור האזנה" title="שיעור האזנה">${icon('headphones')}</a>` : ''}</div>`; }).join('')}
+      <div class="lesson-row"><a class="lr-main" href="#test-${lang}-${u.id}"><span class="lnum">${icon('target')}</span><div style="flex:1"><b>מבחן יחידה</b><div class="muted small">70% ומעלה פותח את היחידה הבאה</div></div></a></div></div>
     <div class="grammar"><h3>דקדוק: ${esc(u.grammar.title)}</h3><p style="margin-top:6px">${esc(u.grammar.body)}</p></div>
-    <div class="row">${u.lessons.map((_, i) => `<a class="btn ${isLessonDone(lang, u.id, i) ? '' : 'primary'} sm" href="#lesson-${lang}-${u.id}-${i}">שיעור ${i + 1}</a>`).join('')}<a class="btn sm" href="#test-${lang}-${u.id}">${icon('target')} מבחן יחידה</a></div>
     <div class="card"><div class="section-title" style="margin-top:0"><h2>מילים וביטויים (${u.words.length})</h2></div>
       ${u.words.map(w => `<div class="vocab-item">${canS ? `<button class="speak-btn" data-k="${w.key}" aria-label="השמע">${icon('sound')}</button>` : '<span></span>'}
         <div>${tgt(w.t, lang)}${showP && w.p ? ` <span class="muted small">· <bdi>${esc(w.p)}</bdi></span>` : ''}<div class="muted small">${esc(w.h)}${w.n ? ' · ' + esc(w.n) : ''}</div>${w.e ? `<div class="small" style="margin-top:2px"><span class="tgt" dir="${Lg.dir}">${esc(yx(w.e, lang))}</span> <span class="muted">– ${esc(w.eh)}</span>${prLine(pron(w.e, lang))}</div>` : ''}</div><span></span></div>`).join('')}
@@ -88,7 +91,7 @@ export function lessonView(app, lang, uid, li) {
     return;
   }
   const start = resume => new Player(app, {
-    lang, seq: buildLesson(lang, u, li), saveKey: key, resume,
+    lang, seq: methodLesson(lang, u.id, li) ? buildMethodLesson(lang, u, li, methodLesson(lang, u.id, li)) : buildLesson(lang, u, li), saveKey: key, resume,
     onExit: () => go('learn'),
     onFinish: r => {
       const xp = completeLesson(lang, u.id, li, r.score, r.secs);
@@ -103,7 +106,8 @@ export function lessonView(app, lang, uid, li) {
 
 // מסך פתיחה לשיעור: מה לומדים ואיך זה עובד
 function lessonIntro(app, lang, u, li, begin) {
-  const ws = u.lessons[li], Lg = LANGS[lang];
+  const ws = u.lessons[li], Lg = LANGS[lang], m = methodLesson(lang, u.id, li);
+  if (m) return methodIntro(app, lang, u, li, m, begin);
   app.innerHTML = `<div class="player"><div class="player-top"><a class="icon-btn" href="#learn" aria-label="חזרה">${icon('x')}</a><div class="bar"><i style="width:0"></i></div></div>
     <div><span class="pill acc">יחידה ${u.id} · שיעור ${li + 1} מתוך ${u.lessons.length}</span><h1 style="margin-top:8px">${esc(u.title)}</h1><p class="muted">כ-10 דקות · ${ws.length} מילים חדשות</p></div>
     <div class="card stack"><h3>מה נלמד בשיעור</h3>
@@ -114,6 +118,20 @@ function lessonIntro(app, lang, u, li, begin) {
       <div class="step"><span class="num">3</span><span>מבחן קצר של 3 שאלות. טעויות חוזרות בסוף – בלי לחץ</span></div></div>
     ${li === 0 && u.grammar ? `<div class="grammar"><h3>טיפ דקדוק: ${esc(u.grammar.title)}</h3><p style="margin-top:6px">${esc(u.grammar.body)}</p></div>` : ''}
     <div class="player-actions"><button class="btn primary block" data-begin>${icon('play')} התחל שיעור</button></div></div>`;
+  app.querySelector('[data-begin]').onclick = begin;
+}
+
+// פתיחת שיעור בשיטה: מה המטרה, מה הסיטואציה ו-5 השלבים
+function methodIntro(app, lang, u, li, m, begin) {
+  const ws = u.lessons[li], goal = unitGoal(lang, u.id);
+  const steps = [['sound', 'שמע', 'שיחה קצרה מהחיים – קודם מקשיבים ומנסים להבין'], ['bulb', 'הבן', `הכלל של השיעור: ${m.pattern.title}`], ['learn', 'מילים', `${ws.length} מילים חדשות מהשיחה`], ['puzzle', 'בנה', 'בונים משפטים בעצמך מהמילים והכלל'], ['mic', 'דבר', `${m.say.length} משפטים שאומרים בקול – החלק הכי חשוב`]];
+  app.innerHTML = `<div class="player"><div class="player-top"><a class="icon-btn" href="#learn" aria-label="חזרה">${icon('x')}</a><div class="bar"><i style="width:0"></i></div></div>
+    <div><span class="pill acc">יחידה ${u.id} · שיעור ${li + 1} מתוך ${u.lessons.length}</span><h1 style="margin-top:8px">${esc(m.title)}</h1><p class="muted">${esc(m.scene)}</p></div>
+    ${goal ? `<div class="goal-card">${icon('target')}<div><b>המטרה של היחידה</b><div>בסוף "${esc(u.title)}" תדע ${esc(goal)}</div></div></div>` : ''}
+    <div class="card method-steps"><h3>השיעור ב-5 שלבים · כ-12 דקות</h3>
+      ${steps.map(([ic, t, x], i) => `<div class="mstep"><span class="mnum">${icon(ic)}</span><div><b>${i + 1}. ${t}</b><div class="muted small">${bidi(x)}</div></div></div>`).join('')}</div>
+    <details class="card"><summary style="cursor:pointer;font-weight:600">המילים של השיעור (${ws.length})</summary><div class="wordlist" style="margin-top:10px">${ws.map(w => `<div>${tgt(w.t, lang)}${prLine(pron(w, lang))}<div class="small muted">${esc(w.h)}</div></div>`).join('')}</div></details>
+    <div class="player-actions"><a class="btn" href="#listen-${lang}-${u.id}-${li}">${icon('headphones')} שיעור האזנה</a><button class="btn primary" data-begin>${icon('play')} התחל שיעור</button></div></div>`;
   app.querySelector('[data-begin]').onclick = begin;
 }
 

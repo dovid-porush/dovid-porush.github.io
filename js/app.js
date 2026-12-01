@@ -16,6 +16,7 @@ import { accountModal, syncLabel } from './views/account.js';
 import { getMember, createMember, cachedMember, accessOf, checkAdmin, isAdminCached, activateWithCode, pushSummary } from './membership.js';
 import adminView from './views/admin.js';
 import helpView from './views/help.js';
+import { listenView, sayDrillView } from './views/listen.js';
 import { startTour } from './tour.js';
 import { applyFreezes, dailyChest } from './rewards.js';
 import { signOut } from './sync.js';
@@ -31,11 +32,12 @@ const ROUTES = [
   [/^alphabet-(ru|en|yi)$/, () => alphabetView], [/^alphapart-(ru|en|yi)-(\d+)$/, () => alphaPartView], [/^vocab$/, () => vocabView], [/^review$/, () => reviewView],
   [/^tutor$/, () => tutorView], [/^talk-(ru|en|yi)-([a-z]+)$/, () => talkView],
   [/^games$/, () => gamesView], [/^game-([a-z0-9]+)$/, () => gameView],
-  [/^stats$/, () => statsView], [/^settings$/, () => settingsView], [/^admin$/, () => adminView], [/^help$/, () => helpView]
+  [/^stats$/, () => statsView], [/^settings$/, () => settingsView], [/^admin$/, () => adminView], [/^help$/, () => helpView],
+  [/^listen-(ru|en|yi)-(\d+)-(\d+)$/, () => listenView], [/^saydrill$/, () => sayDrillView]
 ];
 export const go = name => { if (location.hash.slice(1) === name) route(); else location.hash = name; };
 
-function section(name) { const m = NAV.find(n => name.startsWith(n[0])); if (name.startsWith('unit') || name.startsWith('lesson') || name.startsWith('test') || name.startsWith('placement') || name.startsWith('alpha')) return 'learn'; if (name === 'review') return 'vocab'; if (name.startsWith('talk')) return 'tutor'; if (name.startsWith('game')) return 'games'; return m ? m[0] : ''; }
+function section(name) { const m = NAV.find(n => name.startsWith(n[0])); if (name.startsWith('unit') || name.startsWith('listen') || name.startsWith('lesson') || name.startsWith('test') || name.startsWith('placement') || name.startsWith('alpha')) return 'learn'; if (name === 'review' || name === 'saydrill') return 'vocab'; if (name.startsWith('talk')) return 'tutor'; if (name.startsWith('game')) return 'games'; return m ? m[0] : ''; }
 
 function drawNav(cur) {
   const sec = section(cur);
@@ -79,6 +81,8 @@ function route() {
   const lp = params.find(p => LANGS[p]); if (lp && lp !== S().activeLang) setLang(lp);
   document.documentElement.dataset.lang = S().activeLang;
   drawNav(name);
+  // מצב ריכוז: בשיעור/תרגול מסתירים את התפריטים
+  document.body.classList.toggle('focus', /^(lesson|test|alphapart|listen|saydrill|review|placement|game-)/.test(name));
   const app = $('#app'); app.innerHTML = '';
   try { view(app, ...params); } catch (e) { console.error(e); app.innerHTML = `<div class="card"><h2>אירעה שגיאה</h2><p class="muted">${esc(e.message)}</p><a class="btn" href="#home">חזרה לבית</a></div>`; }
   window.scrollTo({ top: 0 });

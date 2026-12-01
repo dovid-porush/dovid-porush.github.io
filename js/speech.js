@@ -109,3 +109,15 @@ export function listen(lang, { onStart } = {}) {
   });
 }
 export const stopListening = () => { try { active?.stop(); } catch { } };
+
+// הקראה בעברית (לשיעור האזנה). אם אין קול עברי – מחזיר false ומאפשר להציג טקסט במקום
+export const canSpeakHe = () => !!synth && !!voiceFor('he-IL');
+export function speakHe(text, { onend, rate = 1 } = {}) {
+  const v = synth && voiceFor('he-IL');
+  if (!v) return false;
+  try {
+    const u = new SpeechSynthesisUtterance(text); u.lang = 'he-IL'; u.voice = v; u.rate = rate;
+    u.onend = u.onerror = () => onend && onend();
+    synth.speak(u); return true;
+  } catch { return false; }
+}

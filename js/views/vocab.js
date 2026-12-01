@@ -1,6 +1,7 @@
 import { LANGS, wordByKey } from '../content.js';
 import { icon, esc, tgt, yx, toast, sfx, pron, prLine, autoplay } from '../ui.js';
 import { S } from '../core.js';
+import { sayDue, sayLearned } from './listen.js';
 import * as srs from '../srs.js';
 import { speak, canSpeak } from '../speech.js';
 import { addXP, recordAnswer, bump } from '../store.js';
@@ -12,7 +13,7 @@ const FILTERS = [['all', 'הכול'], ['due', 'לחזרה'], ['hard', 'מילי�
 
 export function vocabView(app) {
   const lang = S().activeLang, Lg = LANGS[lang], cards = S().cards;
-  const due = srs.dueKeys(lang).length;
+  const due = srs.dueKeys(lang).length, sd = sayDue(lang).length, sl = sayLearned(lang).length;
   const counts = { learned: 0, hard: 0, seen: 0 };
   Lg.allWords.forEach(w => { const c = cards[w.key]; if (srs.isLearned(c)) counts.learned++; if (srs.isHard(c)) counts.hard++; if (c) counts.seen++; });
   app.innerHTML = `<div class="stack">
@@ -21,6 +22,10 @@ export function vocabView(app) {
       <div class="row" style="flex-wrap:nowrap"><span class="gi" style="width:48px;height:48px;border-radius:14px;display:grid;place-items:center;background:color-mix(in srgb,var(--accent) 14%,transparent);color:var(--accent)">${icon('brain')}</span>
       <div><h3>חזרה חכמה</h3><p class="muted small">${due ? `${due} מילים מחכות לחזרה לפי לוח הזמנים שלך` : counts.seen ? 'אין מילים לחזרה כרגע – כל הכבוד!' : 'מילים נכנסות לחזרה אחרי שלומדים אותן בשיעורים'}</p></div></div>
       <a class="btn ${due ? 'primary' : ''}" href="#review">${due ? 'התחל חזרה' : 'חזרה חופשית'}</a></div>
+    <div class="card row" style="justify-content:space-between">
+      <div class="row" style="flex-wrap:nowrap"><span class="gi" style="width:48px;height:48px;border-radius:14px;display:grid;place-items:center;background:color-mix(in srgb,var(--ok) 16%,transparent);color:var(--ok)">${icon('mic')}</span>
+      <div><h3>חזרת דיבור</h3><p class="muted small">${sd ? `${sd} משפטים מחכים – אומרים אותם בקול` : sl ? 'אין משפטים לחזרה כרגע. אפשר לתרגל חופשי.' : 'משפטים מהשלב "דבר" בשיעורים נכנסים לכאן'}</p></div></div>
+      <a class="btn ${sd ? 'primary' : ''}" href="#saydrill">${sd ? 'התחל' : 'תרגול חופשי'}</a></div>
     <div class="seg" role="tablist">${FILTERS.map(([k, t]) => `<button class="${filter === k ? 'on' : ''}" data-f="${k}">${t}</button>`).join('')}</div>
     <input type="search" data-q placeholder="חיפוש מילה בעברית או ב${Lg.name}…" value="${esc(query)}">
     <div class="card" data-list></div></div>`;
