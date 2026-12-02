@@ -622,3 +622,138 @@ body.focus .player-actions{bottom:calc(10px + var(--safe-b))}
 .play-big{width:76px;height:76px;border-radius:50%;border:0;background:var(--accent);color:#fff;display:grid;place-items:center;box-shadow:0 10px 24px color-mix(in srgb,var(--accent) 35%,transparent);cursor:pointer}
 .play-big svg{width:32px;height:32px;fill:currentColor}
 .fx{font-weight:600;unicode-bidi:isolate}
+
+/* ===== v5: "טורקיז וחם" – עיצוב ווידג׳טים =====
+   רקע בז׳ חם, משבצות לבנות עגולות, טורקיז כצבע ראשי, צהוב חמאה ואלמוג כהדגשות.
+   טיפוגרפיה: Rubik כבד לכותרות ולמספרים. תפריט תחתון צף בצורת קפסולה. */
+:root{
+  --font:"Rubik",-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;
+  --bg:#efeee9;--card:#ffffff;--card2:#f6f5f1;--line:rgba(22,26,61,.09);--ink:#161a3d;--muted:#6b6b78;
+  --teal:#2f7a7a;--teal-2:#256565;--butter:#f3d886;--butter-ink:#5e4a10;--coral:#ec7c5c;
+  --ok:#2f8f63;--ok-bg:#e3f2ea;--bad:#d4573f;--bad-bg:#fbe9e4;--warn:#c98a1b;--warn-bg:#fbf1dc;
+  --ru:#2f7a7a;--en:#ec7c5c;--yi:#c79a2e;--gem:#6a5fc4;--fire:#ec7c5c;
+  --accent:var(--teal);--accent-ink:#fff;
+  --shadow:0 1px 2px rgba(22,26,61,.04);
+  --r:26px;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){
+  --bg:#121514;--card:#1d2221;--card2:#262c2b;--line:rgba(255,255,255,.09);--ink:#f2f1ec;--muted:#a3a7a4;
+  --teal:#3f9a9a;--teal-2:#2f7a7a;--butter:#e2c771;--butter-ink:#3a2e08;--coral:#e0785a;
+  --ok:#4cb784;--ok-bg:#16291f;--bad:#e5735c;--bad-bg:#2e1914;--ru:#3f9a9a;--en:#e0785a;--yi:#d0a843;--fire:#e0785a;--shadow:none}}
+:root[data-theme=dark]{
+  --bg:#121514;--card:#1d2221;--card2:#262c2b;--line:rgba(255,255,255,.09);--ink:#f2f1ec;--muted:#a3a7a4;
+  --teal:#3f9a9a;--teal-2:#2f7a7a;--butter:#e2c771;--butter-ink:#3a2e08;--coral:#e0785a;
+  --ok:#4cb784;--ok-bg:#16291f;--bad:#e5735c;--bad-bg:#2e1914;--ru:#3f9a9a;--en:#e0785a;--yi:#d0a843;--fire:#e0785a;--shadow:none}
+:root[data-lang=ru],:root[data-lang=en],:root[data-lang=yi]{--accent:var(--teal)}
+body{font-family:var(--font);letter-spacing:0}
+h1,.page-head h1{font-weight:800;letter-spacing:-.025em}
+h2{font-weight:800;letter-spacing:-.015em}
+.card,.widget,.tile{border-radius:var(--r);box-shadow:var(--shadow)}
+.widget-title{font-size:13px;font-weight:600;color:var(--muted)}
+
+/* סרגל עליון */
+#topbar{background:color-mix(in srgb,var(--bg) 82%,transparent);gap:8px}
+.brand{font-size:20px;font-weight:900;letter-spacing:-.03em}
+.brand-mark{background:var(--teal);border-radius:10px}
+.lang-seg{display:flex;gap:4px;padding:4px;border-radius:999px;background:color-mix(in srgb,var(--ink) 7%,transparent)}
+.lang-seg button{width:34px;height:34px;border-radius:50%;border:0;background:transparent;color:var(--muted);font-weight:800;font-size:16px;display:grid;place-items:center;padding:0}
+.lang-seg button.on{background:var(--teal);color:#fff}
+.chip{background:var(--card);box-shadow:none;border:0;height:38px;padding:0 12px;font-weight:700}
+.streak-chip{color:var(--coral)}.gem-chip{color:var(--gem)}
+.icon-btn{box-shadow:none;background:var(--card)}
+
+/* תפריט תחתון צף */
+#tabbar{inset:auto 14px calc(12px + var(--safe-b)) 14px;height:64px;border-radius:32px;background:var(--teal);border:0;padding:0 8px;display:flex;align-items:center;justify-content:space-between;box-shadow:0 12px 30px rgba(22,26,61,.18);backdrop-filter:none;-webkit-backdrop-filter:none}
+#tabbar .tab{flex:none;flex-direction:row;gap:6px;min-height:48px;height:48px;padding:0 12px;border-radius:24px;color:rgba(255,255,255,.75);font-size:14px;font-weight:700}
+#tabbar .tab span{display:none}
+#tabbar .tab svg{width:23px;height:23px}
+#tabbar .tab.on{background:var(--butter);color:var(--ink);padding:0 16px}
+#tabbar .tab.on span{display:inline}
+#tabbar .tab.on::before{display:none}
+#app{padding-bottom:calc(110px + var(--safe-b))}
+@media(min-width:900px){#app{padding-bottom:40px}
+  #sidebar{background:var(--card);border:0}
+  .side-link{border-radius:16px;font-weight:600}
+  .side-link.on{background:var(--teal);color:#fff}.side-link.on svg{color:var(--butter)}}
+
+/* כפתורים */
+.btn{border-radius:999px;min-height:50px;font-weight:700;background:color-mix(in srgb,var(--teal) 12%,transparent);color:var(--teal)}
+.btn.primary{background:var(--teal);color:#fff}
+.btn.ok{background:var(--ok);color:#fff}.btn.bad{background:var(--bad);color:#fff}
+.btn.sm{min-height:38px;border-radius:999px}
+.bar{background:color-mix(in srgb,var(--ink) 8%,transparent)}
+.bar>i{background:var(--teal)}
+.pill.acc{background:color-mix(in srgb,var(--teal) 14%,transparent);color:var(--teal)}
+
+/* מסך הבית: משבצות */
+.bento{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+@media(min-width:760px){.bento{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.bento>*{border-radius:28px;padding:16px;background:var(--card);display:flex;flex-direction:column;gap:8px;position:relative;overflow:hidden;color:var(--ink);text-decoration:none}
+.b2{grid-column:span 2}
+.b-label{font-size:13px;font-weight:600;color:var(--muted)}
+.b-num{font-size:34px;font-weight:800;letter-spacing:-.03em;line-height:1}
+.b-num small{font-size:14px;font-weight:600;color:var(--muted);letter-spacing:0}
+.t-continue{background:var(--teal);color:#fff;min-height:200px;padding:20px;justify-content:space-between}
+.t-continue .b-label{color:rgba(255,255,255,.8)}
+.t-continue h2{font-size:30px;color:#fff;max-width:13ch;line-height:1.08;position:relative}
+.t-continue .sub{font-size:14px;color:rgba(255,255,255,.88);position:relative}
+.t-glyph{position:absolute;inset-inline-end:-14px;bottom:-66px;font-size:250px;font-weight:900;line-height:1;color:rgba(255,255,255,.14);pointer-events:none}
+.t-go{display:flex;align-items:center;gap:12px;position:relative}
+.t-go .go{width:58px;height:58px;border-radius:50%;background:var(--butter);color:var(--ink);display:grid;place-items:center;flex:none}
+.t-go .go svg{width:24px;height:24px;fill:currentColor;transform:scaleX(-1)}
+.t-go b{font-size:15px}
+.t-continue .alt{position:relative;color:#fff;font-size:13.5px;font-weight:600;text-decoration:underline;text-underline-offset:3px;opacity:.9}
+.t-streak{background:var(--coral);color:#fff;min-height:172px;justify-content:space-between}
+.t-streak .b-label{color:rgba(255,255,255,.9);display:flex;justify-content:space-between;align-items:center}
+.t-streak .b-label svg{width:20px;height:20px;fill:#fff;stroke:none}
+.t-streak .big{font-size:66px;font-weight:900;letter-spacing:-.04em;line-height:.9}
+.wk{display:flex;gap:5px}.wk i{flex:1;height:8px;border-radius:4px;background:rgba(255,255,255,.35)}.wk i.on{background:#fff}
+.t-goal{align-items:center;justify-content:center;min-height:172px}
+.t-goal .ring2{width:100px;height:100px}
+.t-word{background:var(--butter);color:var(--ink);flex-direction:row;align-items:center;justify-content:space-between;min-height:108px;padding:16px 20px}
+.t-word .b-label{color:var(--butter-ink)}
+.t-word .w{font-size:32px;font-weight:900;letter-spacing:-.02em;line-height:1.1}
+.t-word .h{font-size:18px;font-weight:800}
+.t-word .pr{color:var(--butter-ink)}
+.t-word .speak-btn{background:rgba(255,255,255,.55);color:var(--ink)}
+.qbars{display:flex;gap:6px;align-items:center}.qbars i{flex:1;height:10px;border-radius:5px;background:color-mix(in srgb,var(--ink) 9%,transparent)}.qbars i.on{background:var(--teal)}
+.t-quests .quest{padding:6px 0}
+.t-quests .q-ic{width:34px;height:34px;border-radius:11px;background:color-mix(in srgb,var(--teal) 12%,transparent);color:var(--teal)}
+.t-quests .quest.done .q-ic{background:var(--teal);color:#fff}
+.t-quests .quest.done .bar>i{background:var(--teal)}
+.quick2{display:flex;gap:8px;flex-wrap:wrap}
+.quick2 a{flex:1 1 30%;min-height:48px;border-radius:999px;background:var(--card2);display:flex;align-items:center;justify-content:center;gap:6px;font-weight:700;color:var(--ink);text-decoration:none;font-size:14.5px}
+.quick2 a svg{width:18px;height:18px;color:var(--teal)}
+.lang-tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.lang-tile{border-radius:24px;background:var(--card);padding:14px;display:flex;flex-direction:column;gap:8px;text-decoration:none;color:var(--ink);box-shadow:inset 0 0 0 2px transparent}
+.lang-tile.active{box-shadow:inset 0 0 0 2.5px var(--teal)}
+.lang-tile .g{width:42px;height:42px;border-radius:14px;display:grid;place-items:center;color:#fff;font-weight:900;font-size:20px}
+.lang-tile b{font-size:15px}.lang-tile .small{font-size:12.5px}
+.home-head{display:flex;align-items:flex-end;justify-content:space-between;gap:12px}
+.home-head h1{font-size:clamp(26px,7vw,34px)}
+.risk{border-radius:24px}
+
+/* שיעור */
+.player-top .bar{height:10px;background:color-mix(in srgb,var(--ink) 9%,transparent)}
+.player-top .bar>i{background:var(--teal)}
+.player-top .icon-btn{border-radius:50%}
+.ex-kind{color:var(--teal);font-weight:700}
+.word-card{position:relative;border-radius:30px;padding:34px 20px;background:var(--card);box-shadow:0 14px 34px rgba(22,26,61,.08);margin:6px 10px 18px}
+.word-card::before,.word-card::after{content:"";position:absolute;inset:0;border-radius:30px;z-index:-1}
+.word-card::before{background:var(--coral);transform:rotate(-4deg) translateY(12px) scale(.94)}
+.word-card::after{background:var(--butter);transform:rotate(2.5deg) translateY(7px) scale(.97)}
+.big-word{font-size:clamp(40px,11vw,58px);font-weight:900;letter-spacing:-.03em}
+.options{gap:10px}
+.opt{border-radius:22px;min-height:64px;box-shadow:none;background:var(--card);font-weight:600;border:0}
+.opt.sel{box-shadow:inset 0 0 0 2.5px var(--teal);background:color-mix(in srgb,var(--teal) 7%,var(--card))}
+.opt.right{background:var(--ok);color:#fff}
+.opt.wrong{background:var(--bad);color:#fff}
+.options.two .opt{min-height:80px;text-align:center;justify-content:center;font-size:19px}
+.feedback{border-radius:24px;border:0!important}
+.feedback.ok{background:var(--ok-bg)}.feedback.bad{background:var(--bad-bg)}
+.player-actions .btn{min-height:56px}
+.player-actions{background:linear-gradient(transparent,var(--bg) 30%)}
+.speak-btn{background:color-mix(in srgb,var(--teal) 13%,transparent);color:var(--teal)}
+.result-hero .gi{color:var(--teal)}
+.lang-tile svg{width:13px;height:13px;vertical-align:-2px}.t-word .btn svg{width:15px;height:15px}
+@media(min-width:900px){#tabbar{display:none!important}}

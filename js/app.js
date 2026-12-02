@@ -49,17 +49,16 @@ function drawNav(cur) {
 }
 export function drawTop() {
   const s = S(), lang = s.activeLang;
-  $('#topbar').innerHTML = `<a class="brand" href="#home"><span class="brand-mark">L</span>LingoHeb</a>
+  $('#topbar').innerHTML = `<a class="brand hide-sm" href="#home"><span class="brand-mark">L</span>LingoHeb</a>
+    <div class="lang-seg" data-lang role="group" aria-label="בחירת שפה">${LANG_ORDER.map(l => `<button data-sl="${l}" class="${l === lang ? 'on' : ''}" aria-label="${LANGS[l].name}" aria-pressed="${l === lang}" title="${LANGS[l].name}">${GLYPH[l]}</button>`).join('')}</div>
     <div class="top-stats">
-      <button class="chip" data-lang aria-label="החלף שפה"><b style="color:var(--accent)">${GLYPH[lang]}</b> ${LANGS[lang].name}</button>
       ${cloudReady() ? `<button class="chip" data-cloud title="${syncLabel()}" aria-label="${syncLabel()}" style="color:${!user() ? 'var(--muted)' : status.state === 'error' ? 'var(--bad)' : status.state === 'ok' ? 'var(--ok)' : 'var(--muted)'}">${icon('cloud')}<span class="hide-sm">${user() ? (status.state === 'syncing' ? 'מסנכרן' : status.state === 'error' ? 'שגיאה' : 'מסונכרן') : 'התחבר'}</span></button>` : ''}
       <span class="chip streak-chip" title="רצף ימים ב${LANGS[lang].name}">${icon('flame')}${currentStreak(lang)}</span>
       <span class="chip gem-chip" title="יהלומים">${icon('gem')}${s.gems || 0}</span>
-      <span class="chip hide-sm" title="נקודות ניסיון ב${LANGS[lang].name}">${icon('star')}${s.langs[lang].xp || 0}</span>
       <a class="icon-btn" href="#help" data-help aria-label="עזרה">${icon('help')}</a>
       <a class="icon-btn hide-sm" href="#settings" aria-label="הגדרות">${icon('settings')}</a>
     </div>`;
-  $('#topbar [data-lang]').onclick = langPicker;
+  $('#topbar').querySelectorAll('[data-sl]').forEach(b => b.onclick = () => { if (b.dataset.sl !== S().activeLang) { setLang(b.dataset.sl); route(); } });
   const cl = $('#topbar [data-cloud]'); if (cl) cl.onclick = () => user() ? go('settings') : accountModal(() => route());
 }
 export function langPicker() {

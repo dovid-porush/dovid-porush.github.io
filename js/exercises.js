@@ -259,7 +259,8 @@ export class Player {
     this.setActions(`<button class="btn primary block" data-next>הבנתי, המשך</button>`, a => a.querySelector('[data-next]').onclick = () => this.next());
   }
   mc(ex, prompt, optText, isRight, rightText, explainWrong) {
-    this.body.innerHTML = prompt + `<div class="options">${ex.opts.map((o, i) => `<button class="opt" data-i="${i}">${optText(o)}</button>`).join('')}</div>`;
+    const texts = ex.opts.map(optText), two = ex.opts.length === 4 && texts.every(t => t.replace(/<[^>]+>/g, '').length <= 14);
+    this.body.innerHTML = prompt + `<div class="options ${two ? 'two' : ''}">${texts.map((t, i) => `<button class="opt" data-i="${i}">${t}</button>`).join('')}</div>`;
     this.body.querySelectorAll('.opt').forEach(b => b.onclick = () => {
       if (this.locked) return;
       const o = ex.opts[+b.dataset.i], ok = isRight(o);
