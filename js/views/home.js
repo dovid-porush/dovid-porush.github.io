@@ -56,7 +56,7 @@ export default function home(app) {
 
     ${atRisk ? `<a class="card risk" href="${ca ? ca.href : nextHref(lang, nx)}"><span class="risk-ic">${icon('flame')}</span><div><b>הרצף של ${currentStreak()} ימים בסכנה!</b><div class="small">עוד לא למדת היום ${Lg.name}. שיעור קצר אחד שומר על הרצף.${s.freezes ? ' (יש לך הקפאה שתגן עליו אם תפספס)' : ''}</div></div>${icon('chev')}</a>` : ''}
     ${showTips ? `<div class="widget tips"><div class="spread"><h3>איך מתחילים? 3 צעדים</h3><button class="btn sm ghost" data-tips-x>הבנתי</button></div>
-      <ol><li><b>אותיות:</b> אם השפה חדשה לך – מתחילים ב"שלב 0" ולומדים לקרוא.</li><li><b>שיעור:</b> כל שיעור הוא סיטואציה מהחיים ב-5 שלבים: שומעים שיחה, מבינים את הכלל, לומדים מילים, בונים משפטים – ומדברים בקול (כ-12 דקות).</li><li><b>חזרה:</b> למחרת – שיעור האזנה (כפתור האוזניות) וחזרת דיבור, כדי שהמשפטים יישארו בראש.</li></ol></div>` : ''}
+      <ol><li><b>אותיות:</b> אם השפה חדשה לך – מתחילים ב"שלב 0" ולומדים לקרוא.</li><li><b>שיעור:</b> כל שיעור מלמד כ-7 מילים חדשות, מתרגל אותן ומסתיים במבחן קצר (כ-10 דקות).</li><li><b>חזרה:</b> המערכת מזכירה לחזור על כל מילה בדיוק כשצריך – ב"חזרה חכמה".</li></ol></div>` : ''}
 
     <div class="dash">
       <div class="card hero-main stack w-8">

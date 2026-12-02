@@ -3,6 +3,8 @@ import ru from './data/method-ru.js';
 import en from './data/method-en.js';
 import yi from './data/method-yi.js';
 
+// מתג ראשי: השיחה ושלב הדיבור כבויים כרגע (לבקשת המשתמש). התוכן נשמר לשימוש עתידי.
+export const METHOD_ON = false;
 const RAW = { ru, en, yi };
 const cache = {};
 
@@ -26,7 +28,8 @@ function parseLesson(lang, uid, li, L) {
 }
 
 // השיעור בשיטה (או null אם עדיין לא נכתב לשיעור הזה)
-export function methodLesson(lang, uid, li) {
+export function methodLesson(lang, uid, li, force = false) {
+  if (!METHOD_ON && !force) return null;
   const k = `${lang}|${uid}|${li}`;
   if (k in cache) return cache[k];
   const L = RAW[lang]?.[uid]?.lessons?.[li];
