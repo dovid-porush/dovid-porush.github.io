@@ -72,9 +72,16 @@ export function speak(textOrItem, lang, { rate, btn, onend } = {}) {
 export const stopSpeaking = () => { try { synth?.cancel(); } catch { } };
 
 // זיהוי דיבור
-export function canListen(lang) { return !!SR && !!LANGS[lang]?.asr; }
+// באייפון, כשהאתר נפתח מאייקון במסך הבית, אפל חוסמת זיהוי דיבור – אז עוברים להקלטה והשוואה
+export const isStandaloneIOS = isIOS && (navigator.standalone === true || (window.matchMedia && matchMedia('(display-mode: standalone)').matches));
+const ASR_BLOCK = 'lingoheb-asr-blocked';
+export const asrBlocked = () => { try { return !!localStorage.getItem(ASR_BLOCK); } catch { return false; } };
+export const setAsrBlocked = v => { try { v ? localStorage.setItem(ASR_BLOCK, '1') : localStorage.removeItem(ASR_BLOCK); } catch { } };
+export function canListen(lang) { return !!SR && !!LANGS[lang]?.asr && !isStandaloneIOS && !asrBlocked(); }
 export function listenReason(lang) {
-  if (lang === 'yi') return 'זיהוי דיבור ביידיש אינו נתמך באף דפדפן. אפשר להקליד את התשובה או להשתמש בתרגול חלופי.';
+  if (lang === 'yi') return 'זיהוי דיבור ביידיש אינו נתמך באף דפדפן.';
+  if (SR && isStandaloneIOS) return 'באפליקציה שבמסך הבית אפל לא מאפשרת למחשב לשמוע ולבדוק אותך (ב-Safari הרגיל זה כן עובד).';
+  if (SR && asrBlocked()) return 'זיהוי הדיבור חסום בטלפון הזה, אז המחשב לא יכול לבדוק אותך.';
   if (!SR) return isIOS ? 'הדפדפן הזה לא מאפשר זיהוי דיבור. באייפון נסה לפתוח ב-Safari (ולא מתוך אפליקציה אחרת), וודא ש-Siri והכתבה מופעלים בהגדרות.' : 'הדפדפן הזה לא תומך בזיהוי דיבור. ב-Chrome או ב-Edge במחשב, וב-Safari באייפון, זה בדרך כלל עובד.';
   return '';
 }
@@ -103,7 +110,7 @@ export function listen(lang, { onStart } = {}) {
       const res = e.results[0]; const alts = [...res].map(a => a.transcript);
       resolve({ transcript: alts[0] || '', alternatives: alts });
     };
-    r.onerror = e => { clearTimeout(to); if (!done) { done = true; reject(new Error(ERR[e.error] || 'שגיאה בזיהוי הדיבור: ' + e.error)); } };
+    r.onerror = e => { clearTimeout(to); if (e.error === 'service-not-allowed') setAsrBlocked(true); if (!done) { done = true; const er = new Error(ERR[e.error] || 'שגיאה בזיהוי הדיבור: ' + e.error); er.code = e.error; reject(er); } };
     r.onend = () => { clearTimeout(to); if (!done) { done = true; reject(new Error(ERR['no-speech'])); } };
     try { r.start(); } catch (err) { clearTimeout(to); reject(new Error('לא ניתן להפעיל את המיקרופון: ' + err.message)); }
   });
@@ -120,4 +127,20 @@ export function speakHe(text, { onend, rate = 1 } = {}) {
     u.onend = u.onerror = () => onend && onend();
     synth.speak(u); return true;
   } catch { return false; }
+}
+
+// ---------- הקלטה עצמית (עובדת גם כשזיהוי הדיבור חסום) ----------
+export const canRecord = () => !!(navigator.mediaDevices?.getUserMedia && window.MediaRecorder);
+export function recordClip({ maxMs = 4000, onStart } = {}) {
+  return new Promise(async (resolve, reject) => {
+    let stream;
+    try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); }
+    catch { return reject(new Error('אין הרשאה למיקרופון. אשר גישה למיקרופון ונסה שוב.')); }
+    stopSpeaking();
+    const chunks = [], rec = new MediaRecorder(stream);
+    rec.ondataavailable = e => e.data.size && chunks.push(e.data);
+    rec.onstop = () => { stream.getTracks().forEach(t => t.stop()); resolve(URL.createObjectURL(new Blob(chunks, { type: rec.mimeType || 'audio/mp4' }))); };
+    rec.start(); onStart && onStart(() => rec.state === 'recording' && rec.stop());
+    setTimeout(() => rec.state === 'recording' && rec.stop(), maxMs);
+  });
 }

@@ -1,7 +1,7 @@
 // מנוע התרגילים: יצירת תרגילים מתוך יחידות ונגן שמריץ רצף תרגילים עם משוב מיידי
 import { LANGS, wordByKey } from './content.js';
 import { icon, esc, tgt, yx, sfx, pron, prLine, autoplay, shuffle, sample, pick, toast } from './ui.js';
-import { speak, canSpeak, canListen, listen, listenReason } from './speech.js';
+import { speak, canSpeak, canListen, listen, listenReason, canRecord, recordClip, isStandaloneIOS, asrBlocked, setAsrBlocked } from './speech.js';
 import { judgeTyped, variants, similarity, normalize, tokens, missingWords } from './text.js';
 import * as srs from './srs.js';
 import { store, recordAnswer, setMax } from './store.js';
@@ -475,11 +475,13 @@ export class Player {
     this.body.innerHTML = `<div class="ex-prompt">אמור בקול:</div>
       <div class="card word-card">${canTTS ? this.speakBtn(x) : ''}<div class="big-word">${tgt(text, lang)}</div>
       ${pron(x, lang) ? `<div class="pron"><bdi>${esc(pron(x, lang))}</bdi></div>` : ''}<div class="muted">${esc(x.h || '')}</div></div>
-      ${can ? `<button class="mic" data-mic aria-label="הקלט">${icon('mic')}</button><div class="muted small" data-st style="text-align:center">לחץ על המיקרופון ודבר</div>`
-        : `<div class="note small">${esc(listenReason(lang))}<br>תרגול חלופי: ${canTTS ? 'הקשב להגייה, ' : ''}אמור את המילה בקול, ודרג את עצמך בכנות.</div>`}`;
+      <div data-zone></div>`;
     this.bindSay(x);
-    if (can) {
-      const mic = this.body.querySelector('[data-mic]'), st = this.body.querySelector('[data-st]');
+    const zone = this.body.querySelector('[data-zone]');
+    // מצב 1: המחשב שומע ובודק
+    const asrMode = () => {
+      zone.innerHTML = `<button class="mic" data-mic aria-label="הקלט">${icon('mic')}</button><div class="muted small" data-st style="text-align:center">לחץ על המיקרופון ודבר</div>`;
+      const mic = zone.querySelector('[data-mic]'), st = zone.querySelector('[data-st]');
       let tries = 0;
       mic.onclick = async () => {
         if (this.locked) return;
@@ -492,15 +494,47 @@ export class Player {
           if (best >= 0.8) this.answer(ex, true, { explain: `זוהה: ${tgt(r.transcript, lang)} · התאמה ${pct}%` });
           else if (tries < 2) st.innerHTML = `זוהה: ${tgt(r.transcript, lang)} (התאמה ${pct}%). נסה שוב – הקשב להגייה ודבר לאט וברור.`;
           else this.answer(ex, false, { right: tgt(text, lang), explain: `זוהה: ${tgt(r.transcript, lang)} (התאמה ${pct}%). זיהוי דיבור בדפדפן אינו מושלם – אם אתה בטוח שאמרת נכון, המשך.` });
-        } catch (e) { mic.classList.remove('rec'); st.textContent = e.message; }
+        } catch (e) {
+          mic.classList.remove('rec');
+          if (e.code === 'service-not-allowed' || e.code === 'not-allowed') { selfMode(true); return; }
+          st.textContent = e.message;
+        }
       };
       this.setActions(`<button class="btn ghost block" data-skip>${icon('skip')} דלג על תרגיל הדיבור</button>`, a => a.querySelector('[data-skip]').onclick = () => { this.results.push(true); this.next(); });
-    } else {
+    };
+    // מצב 2: מקליטים את עצמך, שומעים ומשווים להגייה הנכונה, ומדרגים
+    const selfMode = justBlocked => {
+      const why = listenReason(lang);
+      const rec = canRecord();
+      zone.innerHTML = `${rec ? `<button class="mic" data-rec aria-label="הקלט את עצמי">${icon('mic')}</button>
+        <div class="muted small" data-st style="text-align:center">${justBlocked ? 'המחשב לא יכול לשמוע אותך בטלפון הזה – ' : ''}הקלט את עצמך, ואז השווה להגייה הנכונה</div>
+        <div class="row" data-cmp hidden style="justify-content:center"><button class="btn sm" data-mine>${icon('play')} ההקלטה שלי</button>${canTTS ? `<button class="btn sm" data-ref>${icon('sound')} ההגייה הנכונה</button>` : ''}</div>`
+        : `<div class="note small">${canTTS ? 'הקשב להגייה, ' : ''}אמור את המילה בקול, ודרג את עצמך בכנות.</div>`}
+        ${why ? `<details class="note small" style="margin-top:6px"><summary style="cursor:pointer">למה המחשב לא בודק אותי?</summary><div style="margin-top:6px">${esc(why)}${!isStandaloneIOS && lang !== 'yi' ? ' באייפון אפשר לבדוק: הגדרות ← Siri והפעל את Siri, וגם הגדרות ← כללי ← מקלדת ← הפעל הכתבה.' : ''}${isStandaloneIOS && lang !== 'yi' ? ' כדי שהמחשב יבדוק אותך, פתח את האתר ב-Safari ולא מהאייקון.' : ''}${asrBlocked() && lang !== 'yi' ? ' <button class="btn sm ghost" data-retry-asr>נסה שוב את הבדיקה הקולית</button>' : ''}</div></details>` : ''}`;
+      const ra = zone.querySelector('[data-retry-asr]'); if (ra) ra.onclick = () => { setAsrBlocked(false); if (canListen(lang)) asrMode(); };
+      if (rec) {
+        const btn = zone.querySelector('[data-rec]'), st = zone.querySelector('[data-st]'), cmp = zone.querySelector('[data-cmp]');
+        let url = null, stopFn = null;
+        btn.onclick = async () => {
+          if (stopFn) { stopFn(); return; }
+          btn.classList.add('rec'); st.textContent = 'מקליט… אמור את המילה (לחץ שוב לסיום)';
+          try {
+            if (url) URL.revokeObjectURL(url);
+            url = await recordClip({ onStart: f => (stopFn = f) });
+            stopFn = null; btn.classList.remove('rec'); cmp.hidden = false;
+            st.textContent = 'עכשיו השווה: הקשב להקלטה שלך ולהגייה הנכונה';
+            new Audio(url).play().catch(() => {});
+          } catch (e) { stopFn = null; btn.classList.remove('rec'); st.textContent = e.message; }
+        };
+        zone.querySelector('[data-mine]').onclick = () => url && new Audio(url).play().catch(() => {});
+        const rf = zone.querySelector('[data-ref]'); if (rf) rf.onclick = () => speak(x, lang, { btn: rf });
+      }
       this.setActions(`<button class="btn" data-no>צריך עוד תרגול</button><button class="btn ok" data-yes>אמרתי נכון</button>`, a => {
         a.querySelector('[data-yes]').onclick = () => this.answer(ex, true, { q: 4, explain: 'הערכה עצמית – כדאי לחזור על המילה גם מחר.' });
         a.querySelector('[data-no]').onclick = () => this.answer(ex, false, { q: 2, explain: 'סימנתי את המילה לחזרה.' });
       });
-    }
+    };
+    can ? asrMode() : selfMode(false);
   }
 
   persist() {
